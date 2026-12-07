@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapidrx/core/app_state.dart';
 import 'package:rapidrx/core/l10n/app_language.dart';
@@ -40,7 +42,10 @@ Widget themed(
   Widget app = MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light(),
-    builder: (context, inner) => L10n(language: language, child: inner!),
+    builder: (context, inner) => M3ETheme(
+      data: AppTheme.expressive(),
+      child: L10n(language: language, child: inner!),
+    ),
     home: child,
   );
   if (state != null) app = AppScope(state: state, child: app);

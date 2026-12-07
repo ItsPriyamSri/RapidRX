@@ -53,7 +53,7 @@ void main() {
   });
 
   group('planned reminders carry their slot', () {
-    test('both alarms of a slot point at the same slot and day', () {
+    test('every alarm of a slot points at the same slot and day', () {
       final p = ReminderPlanner.plan(
         medicines: [
           med('TELMA 40', const Sig(slots: [m, n])),
@@ -63,18 +63,16 @@ void main() {
         strings: en,
       );
       expect(p.map((r) => r.payload), [
-        'dose|morning|2026-09-26',
-        'dose|morning|2026-09-26',
-        'dose|night|2026-09-26',
-        'dose|night|2026-09-26',
+        for (final s in ['morning', 'night'])
+          for (var i = 0; i < 3; i++) 'dose|$s|2026-09-26',
       ]);
       // Ids unchanged by the payload: still derived from the slot.
-      expect(p.map((r) => r.id), [0, 1, 6, 7]);
+      expect(p.map((r) => r.id), [0, 1, 2, 9, 10, 11]);
     });
 
-    test('"later" leaves the nudge in the plan: nothing was logged', () {
-      // At 08:05 the patient pressed "No / Later". The re-sync still holds
-      // the +30 nudge, and nothing after it.
+    test('"not now" leaves both nudges in the plan: nothing was logged', () {
+      // At 08:05 the patient pressed "Not now". The re-sync still holds the
+      // +30 and +60 nudges.
       final p = ReminderPlanner.plan(
         medicines: [
           med('TELMA 40', const Sig(slots: [m])),
@@ -83,10 +81,8 @@ void main() {
         now: at(26, 8, 5),
         strings: en,
       );
-      expect(p, hasLength(1));
-      expect(p.single.nudge, isTrue);
-      expect(p.single.at, at(26, 8, 30));
-      expect(p.single.id, ReminderPlanner.idFor(m, nudge: true));
+      expect(p.map((r) => r.at), [at(26, 8, 30), at(26, 9)]);
+      expect(p.first.id, ReminderPlanner.idFor(m, 1));
     });
   });
 
@@ -166,17 +162,27 @@ void main() {
     expect(formOf('CAPTOPRIL 25'), MedicineForm.tablet);
   });
 
-  test('a medicine photo path survives the store', () {
-    final withPhoto = ScheduledMedicine(
-      id: 'x',
-      name: 'X',
-      sig: const Sig(slots: [m]),
-      startDate: start,
-      imagePath: '/strips/x.jpg',
-    );
-    final back = ScheduledMedicine.fromJson(withPhoto.toJson());
-    expect(back.imagePath, '/strips/x.jpg');
-    expect(back.copyWith(active: false).imagePath, '/strips/x.jpg');
-    expect(med('Y', const Sig()).toJson().containsKey('imagePath'), isFalse);
-  });
+  test(
+    'strip photos survive the store, and an old single photo is the front',
+    () {
+      final withPhoto = ScheduledMedicine(
+        id: 'x',
+        name: 'X',
+        sig: const Sig(slots: [m]),
+        startDate: start,
+        stripFront: '/strips/x_f.jpg',
+        stripBack: '/strips/x_b.jpg',
+      );
+      final back = ScheduledMedicine.fromJson(withPhoto.toJson());
+      expect(back.stripFront, '/strips/x_f.jpg');
+      expect(back.copyWith(active: false).stripBack, '/strips/x_b.jpg');
+      expect(med('Y', const Sig()).toJson().containsKey('stripFront'), isFalse);
+      final old = ScheduledMedicine.fromJson({
+        ...med('Z', const Sig()).toJson(),
+        'imagePath': '/strips/z.jpg',
+      });
+      expect(old.stripFront, '/strips/z.jpg');
+      expect(old.stripBack, isNull);
+    },
+  );
 }

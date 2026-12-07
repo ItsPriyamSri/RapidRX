@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/plain_language.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../domain/scheduled_medicine.dart';
 import '../wizard/wizard_widgets.dart';
 
@@ -54,8 +54,8 @@ class _RecordCard extends StatelessWidget {
     final names = [...record.medicineNames.map(PlainLanguage.titleCase)]
       ..sort();
     return ToneCard(
-      fill: AppColors.surface,
-      border: AppColors.hairline,
+      fill: context.colors.surfaceContainerLowest,
+      border: context.colors.outlineVariant,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -75,7 +75,9 @@ class _RecordCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             names.join(', '),
-            style: text.bodyMedium?.copyWith(color: AppColors.muted),
+            style: text.bodyMedium?.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -143,13 +145,13 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 72, color: AppColors.muted),
+            Icon(icon, size: 72, color: context.colors.onSurfaceVariant),
             const SizedBox(height: 16),
             Text(
               text,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: AppColors.muted),
+                  ?.copyWith(color: context.colors.onSurfaceVariant),
             ),
           ],
         ),

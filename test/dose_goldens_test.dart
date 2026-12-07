@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapidrx/core/feedback/haptics.dart';
 import 'package:rapidrx/core/l10n/app_language.dart';
@@ -213,7 +213,7 @@ void main() {
       await tester.pumpWidget(
         themed(ScheduleScreen(store: store, logs: logs, clock: () => now)),
       );
-      await tester.tap(find.text('Morning'));
+      await tester.tap(find.text('Morning').first);
       await tester.pumpAndSettle();
       expect(find.text('All taken'), findsNothing);
     });

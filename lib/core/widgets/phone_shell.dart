@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
 /// Constrains the app to a portrait phone frame on desktop and web.
@@ -25,16 +24,19 @@ class PhoneShell extends StatelessWidget {
             : AppTheme.phoneHeight;
 
         return ColoredBox(
-          color: const Color(0xFFEDE7D6),
+          color: context.colors.surfaceContainerHighest,
           child: Center(
             child: Container(
               width: AppTheme.phoneWidth,
               height: height,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: AppColors.paper,
+                color: context.colors.surface,
                 borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: AppColors.hairline, width: 2),
+                border: Border.all(
+                  color: context.colors.outlineVariant,
+                  width: 2,
+                ),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x22000000),

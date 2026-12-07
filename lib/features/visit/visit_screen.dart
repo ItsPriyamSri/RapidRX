@@ -1,8 +1,7 @@
 import 'package:cross_file/cross_file.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/voice/voice_prompt.dart';
 import 'capture_tools.dart';
@@ -68,7 +67,7 @@ class _VisitScreenState extends State<VisitScreen> {
     final s = L10n.of(context);
     final source = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.colors.surface,
       builder: (sheet) => SafeArea(
         child: Padding(
           padding: AppTheme.pagePadding,
@@ -122,7 +121,7 @@ class _VisitScreenState extends State<VisitScreen> {
       context: context,
       isDismissible: false,
       enableDrag: false,
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.colors.surface,
       builder: (sheet) => SafeArea(
         child: Padding(
           padding: AppTheme.pagePadding,
@@ -130,7 +129,7 @@ class _VisitScreenState extends State<VisitScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.mic_rounded, size: 56, color: AppColors.red),
+              Icon(Icons.mic_rounded, size: 56, color: sheet.colors.error),
               const SizedBox(height: 8),
               Text(
                 s.recording,
@@ -292,11 +291,13 @@ class CaptureTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Material(
-      color: done ? AppColors.greenSoft : AppColors.surface,
+      color: done
+          ? context.brand.successContainer
+          : context.colors.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radius),
         side: BorderSide(
-          color: done ? AppColors.green : AppColors.hairline,
+          color: done ? context.brand.success : context.colors.outlineVariant,
           width: 2,
         ),
       ),
@@ -312,7 +313,9 @@ class CaptureTile extends StatelessWidget {
                 Icon(
                   done ? Icons.check_circle_rounded : icon,
                   size: 36,
-                  color: done ? AppColors.green : AppColors.muted,
+                  color: done
+                      ? context.brand.success
+                      : context.colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 18),
                 Expanded(
@@ -372,17 +375,17 @@ class Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fill = green
-        ? AppColors.green
+        ? context.brand.success
         : strong
-        ? AppColors.amber
-        : AppColors.amberSoft;
+        ? context.colors.primaryContainer
+        : context.brand.soft;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: green ? AppColors.green : AppColors.amberBorder,
+          color: green ? context.brand.success : context.colors.outlineVariant,
         ),
       ),
       child: Text(
@@ -390,7 +393,7 @@ class Tag extends StatelessWidget {
         style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: green ? Colors.white : AppColors.ink,
+          color: green ? Colors.white : context.colors.onSurface,
         ),
       ),
     );
@@ -409,26 +412,26 @@ class WarnNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.warnSoft,
+        color: context.brand.warningContainer,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppColors.warn),
+        border: Border.all(color: context.brand.warning),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.warning_amber_rounded,
-            color: AppColors.warn,
+            color: context.brand.warning,
             size: 24,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: AppColors.warn,
+                color: context.brand.warning,
               ),
             ),
           ),

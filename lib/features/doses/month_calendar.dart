@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import 'dose_log_store.dart';
 
@@ -24,9 +23,9 @@ class MonthCalendar extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: context.colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(AppTheme.radius),
-            border: Border.all(color: AppColors.hairline, width: 2),
+            border: Border.all(color: context.colors.outlineVariant, width: 2),
           ),
           child: LayoutBuilder(
             builder: (context, box) {
@@ -56,11 +55,11 @@ class MonthCalendar extends StatelessWidget {
           spacing: 16,
           runSpacing: 6,
           children: [
-            _Legend(color: AppColors.green, label: s.legendTaken),
-            _Legend(color: AppColors.red, label: s.legendMissed),
+            _Legend(color: context.brand.success, label: s.legendTaken),
+            _Legend(color: context.colors.error, label: s.legendMissed),
             _Legend(
-              color: AppColors.surface,
-              border: AppColors.hairline,
+              color: context.colors.surfaceContainerLowest,
+              border: context.colors.outlineVariant,
               label: s.legendNothingDue,
             ),
           ],
@@ -80,13 +79,25 @@ class _Day extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fill, border, ink) = switch (mark) {
-      DayMark.taken => (AppColors.green, AppColors.green, Colors.white),
-      DayMark.missed => (AppColors.red, AppColors.red, Colors.white),
-      DayMark.pending => (AppColors.surface, AppColors.amber, AppColors.ink),
+      DayMark.taken => (
+        context.brand.success,
+        context.brand.success,
+        Colors.white,
+      ),
+      DayMark.missed => (
+        context.colors.error,
+        context.colors.error,
+        context.colors.onError,
+      ),
+      DayMark.pending => (
+        context.colors.surfaceContainerLowest,
+        context.colors.primaryContainer,
+        context.colors.onSurface,
+      ),
       DayMark.nothingDue => (
-        AppColors.surface,
-        AppColors.hairline,
-        AppColors.muted,
+        context.colors.surfaceContainerLowest,
+        context.colors.outlineVariant,
+        context.colors.onSurfaceVariant,
       ),
     };
     return Container(
@@ -133,10 +144,10 @@ class _Legend extends StatelessWidget {
       const SizedBox(width: 6),
       Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w600,
-          color: AppColors.muted,
+          color: context.colors.onSurfaceVariant,
         ),
       ),
     ],

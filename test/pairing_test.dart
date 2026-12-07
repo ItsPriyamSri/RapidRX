@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapidrx/core/app_state.dart';
 import 'package:rapidrx/core/l10n/app_language.dart';
@@ -12,7 +12,6 @@ import 'package:rapidrx/core/storage/app_prefs.dart';
 import 'package:rapidrx/features/pairing/caretaker_confirm_screen.dart';
 import 'package:rapidrx/features/pairing/caretaker_pairing.dart';
 import 'package:rapidrx/features/pairing/caretaker_qr_screen.dart';
-import 'package:rapidrx/features/pairing/caretaker_type_screen.dart';
 import 'package:rapidrx/features/pairing/pairing_channel.dart';
 import 'package:rapidrx/features/pairing/pairing_code.dart';
 import 'package:rapidrx/features/pairing/patient_pairing.dart';
@@ -467,15 +466,6 @@ void main() {
     }
 
     for (final l in AppLanguage.values) {
-      testWidgets('type ${l.code}', (t) async {
-        await shoot(
-          t,
-          CaretakerTypeScreen(onChosen: (_) {}),
-          'caretaker_1_type_${l.code}',
-          language: l,
-        );
-      });
-
       testWidgets('qr ${l.code}', (t) async {
         final (state, p) = await setup(
           l,

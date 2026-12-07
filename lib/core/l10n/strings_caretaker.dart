@@ -120,7 +120,8 @@ extension CaretakerStrings on AppStrings {
   );
   String get tryAgain => pick('Try again', 'दोबारा कोशिश करें');
   String get orTypeCode => pick('Or type the code', 'या कोड लिखें');
-  String get codeFieldHint => pick('Paste the code here', 'कोड यहाँ पेस्ट करें');
+  String get codeFieldHint =>
+      pick('Paste the code here', 'कोड यहाँ पेस्ट करें');
   String get checkCode => pick('Check code', 'कोड जाँचें');
   String get codeMalformed => pick(
     'This is not a RapidRX caretaker code.',
@@ -190,10 +191,8 @@ extension CaretakerStrings on AppStrings {
 
   // ── Patient: the linked caretaker, in the account sheet ─────────────────
   String get yourCaretaker => pick('Your caretaker', 'आपके देखभालकर्ता');
-  String get noCaretakerLinked => pick(
-    'No caretaker linked yet.',
-    'अभी कोई देखभालकर्ता नहीं जुड़ा है।',
-  );
+  String get noCaretakerLinked =>
+      pick('No caretaker linked yet.', 'अभी कोई देखभालकर्ता नहीं जुड़ा है।');
   String get unlink => pick('Unlink', 'हटाएँ');
   String unlinkQuestion(String name) =>
       pick('Unlink $name?', '$name को हटाएँ?');

@@ -1,32 +1,30 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/feedback/haptics.dart';
 import '../../core/feedback/pressable.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/l10n.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/l10n/strings_flow.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/step_progress.dart';
 import '../../core/voice/voice_prompt.dart';
 import '../../domain/mention.dart';
 import '../../domain/scheduled_medicine.dart';
 import '../../platform/dictation.dart';
-import '../../platform/gallery_scanner.dart';
+import '../doses/strip_photos_screen.dart';
 import '../recording/clip_player.dart';
 import '../visit/capture_tools.dart';
 import '../visit/consent_sheet.dart';
-import 'steps/doctor_verify_step.dart';
-import 'steps/medicines_step.dart';
-import 'steps/photos_step.dart';
+import '../visit/visit.dart';
+import 'input_pages.dart';
+import 'steps/hub_step.dart';
 import 'steps/placement_step.dart';
-import 'steps/processing_step.dart';
-import 'steps/takeaways_step.dart';
-import 'steps/words_step.dart';
+import 'steps/verify_step.dart';
 import 'wizard_controller.dart';
 import 'wizard_models.dart';
 
-/// Adding a prescription, in eight steps.
-///
-/// Every step shows where it is, a Back, a Next, and — only where it is
-/// honest to — a Skip.
+/// Adding a prescription: the hub (any two of four inputs), verify, then the
+/// patient's times and approve. After approval, strip photos are offered.
 class WizardScreen extends StatefulWidget {
   const WizardScreen({
     super.key,
@@ -35,11 +33,14 @@ class WizardScreen extends StatefulWidget {
     this.audio,
     this.player,
     this.photos,
-    this.scanner,
     this.consent = askConsent,
     this.onApproved,
-    this.onlineCard,
+    this.offerStrips = offerStripPhotos,
+    this.start,
   });
+
+  /// Open this hub tile straight away (the Home "+" menu).
+  final InputKind? start;
 
   final VisitWizardController controller;
   final Dictation? dictation;
@@ -48,14 +49,13 @@ class WizardScreen extends StatefulWidget {
   /// Plays a kept recording back.
   final ClipPlayer? player;
   final PhotoCapture? photos;
-  final GalleryScanner? scanner;
   final Future<bool> Function(BuildContext) consent;
 
   /// Called after approval, with what went onto the schedule.
   final void Function(List<ScheduledMedicine>)? onApproved;
 
-  /// The consent-gated "read the handwriting online" card, when available.
-  final Widget Function(VisitWizardController)? onlineCard;
+  /// Asked after approval: add strip photos now?
+  final Future<bool> Function(BuildContext) offerStrips;
 
   @override
   State<WizardScreen> createState() => _WizardScreenState();
@@ -66,8 +66,7 @@ class _WizardScreenState extends State<WizardScreen> {
   late final AudioCapture _audio = widget.audio ?? AudioCapture();
   late final ClipPlayer _player = widget.player ?? ClipPlayer();
   late final PhotoCapture _photos = widget.photos ?? PhotoCapture();
-  late final GalleryScanner _scanner = widget.scanner ?? GalleryScanner();
-  bool _approving = false;
+  bool _busy = false;
   bool _asked = false;
 
   VisitWizardController get c => widget.controller;
@@ -77,7 +76,11 @@ class _WizardScreenState extends State<WizardScreen> {
     super.initState();
     c.addListener(_changed);
     // Consent is a gate: asked once, before anything is captured.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _askConsent());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _askConsent();
+      final start = widget.start;
+      if (start != null && c.visit.consent && mounted) await _open(start);
+    });
   }
 
   Future<void> _askConsent() async {
@@ -103,67 +106,90 @@ class _WizardScreenState extends State<WizardScreen> {
     super.dispose();
   }
 
+  Future<void> _open(InputKind k) async {
+    final navigator = Navigator.of(context);
+    Future<void> push(Widget page) =>
+        navigator.push(MaterialPageRoute<bool>(builder: (_) => page));
+    switch (k) {
+      case InputKind.prescription:
+        if (await askPrinted(context, c)) {
+          await push(
+            PhotoInputPage(
+              controller: c,
+              label: PhotoLabel.prescription,
+              photos: _photos,
+            ),
+          );
+        }
+      case InputKind.bill:
+        await push(
+          PhotoInputPage(
+            controller: c,
+            label: PhotoLabel.bill,
+            photos: _photos,
+          ),
+        );
+      case InputKind.doctor || InputKind.pharmacist:
+        await push(
+          VoiceInputPage(
+            controller: c,
+            who: k == InputKind.doctor ? SourceKind.doctor : SourceKind.chemist,
+            dictation: _dictation,
+            audio: _audio,
+            player: _player,
+          ),
+        );
+    }
+  }
+
+  Future<void> _next() async {
+    setState(() => _busy = true);
+    await c.next();
+    if (mounted) setState(() => _busy = false);
+  }
+
   Future<void> _approve() async {
-    setState(() => _approving = true);
+    setState(() => _busy = true);
     final approved = await c.approve();
     if (!mounted) return;
     widget.onApproved?.call(approved);
     final s = L10n.of(context);
+    final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop(approved);
     // Two notices, because they are two different facts: the prescription is
     // kept, and the daily schedule changed.
     messenger
       ..showSnackBar(SnackBar(content: Text(s.prescriptionSaved)))
       ..showSnackBar(SnackBar(content: Text(s.scheduleUpdated)));
+    if (approved.isNotEmpty && await widget.offerStrips(context)) {
+      await navigator.push(
+        MaterialPageRoute<bool>(
+          builder: (_) =>
+              StripPhotosScreen(medicines: approved, store: c.store),
+        ),
+      );
+    }
+    navigator.pop(approved);
   }
 
+  /// "4 of 5 checked", above Next on the verify step.
+  (int, int) _decided() => (
+    c.rows.where((r) {
+      final d = c.decisionOf(r);
+      return d.confirmed || d.leftOut;
+    }).length,
+    c.rows.length,
+  );
+
   String _title(AppStrings s) => switch (c.step) {
-    WizardStep.doctorWords => s.doctorWordsTitle,
-    WizardStep.doctorTakeaways => s.takeawaysTitle,
-    WizardStep.photos => s.photosTitle,
-    WizardStep.pharmacyWords => s.pharmacyTitle,
-    WizardStep.chemistTakeaways => s.chemistTakeawaysTitle,
-    WizardStep.processing => s.processingTitle,
-    WizardStep.medicines => s.medicinesTitle,
+    WizardStep.hub => s.hubTitle,
+    WizardStep.verify => s.verifyTitle,
     WizardStep.placement => s.placementTitle,
   };
 
   Widget _body() => switch (c.step) {
-    WizardStep.doctorWords => WordsStep(
-      key: const ValueKey('doctor'),
-      controller: c,
-      who: SourceKind.doctor,
-      dictation: _dictation,
-      audio: _audio,
-      player: _player,
-    ),
-    WizardStep.doctorTakeaways => DoctorVerifyStep(
-      controller: c,
-      dictation: _dictation,
-    ),
-    WizardStep.photos => PhotosStep(
-      controller: c,
-      photos: _photos,
-      scanner: _scanner,
-    ),
-    WizardStep.pharmacyWords => WordsStep(
-      key: const ValueKey('chemist'),
-      controller: c,
-      who: SourceKind.chemist,
-      dictation: _dictation,
-      audio: _audio,
-      player: _player,
-    ),
-    WizardStep.chemistTakeaways => TakeawaysStep(
-      controller: c,
-      who: SourceKind.chemist,
-    ),
-    WizardStep.processing => ProcessingStep(
-      controller: c,
-      online: widget.onlineCard?.call(c),
-    ),
-    WizardStep.medicines => MedicinesStep(controller: c),
+    WizardStep.hub => HubStep(controller: c, onOpen: _open),
+    WizardStep.verify => VerifyStep(controller: c, dictation: _dictation),
     WizardStep.placement => PlacementStep(controller: c),
   };
 
@@ -172,6 +198,7 @@ class _WizardScreenState extends State<WizardScreen> {
     final s = L10n.of(context);
     final text = Theme.of(context).textTheme;
     final last = c.step == WizardStep.placement;
+    final ready = c.canGoNext && !_busy;
 
     return PopScope(
       canPop: !c.canGoBack,
@@ -191,9 +218,8 @@ class _WizardScreenState extends State<WizardScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _Progress(
-                      at: c.stepNumber,
-                      of: VisitWizardController.stepCount,
+                    StepProgress(
+                      value: c.stepNumber / VisitWizardController.stepCount,
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -209,25 +235,34 @@ class _WizardScreenState extends State<WizardScreen> {
             children: [
               // Nothing is blocked: the session is saved, and syncs later.
               if (c.offline) _OfflineBanner(text: s.offlineSaved),
-              Expanded(child: _body()),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 280),
+                  switchInCurve: Curves.easeOutBack,
+                  child: KeyedSubtree(key: ValueKey(c.step), child: _body()),
+                ),
+              ),
             ],
           ),
           bottomNavigationBar: _BottomBar(
             wide: last,
-            left: c.canSkip
-                ? TextButton(onPressed: c.skip, child: Text(s.skip))
-                : c.canGoBack
+            status: c.step == WizardStep.verify && c.rows.isNotEmpty
+                ? _decided()
+                : null,
+            left: c.canGoBack
                 ? TextButton(onPressed: c.back, child: Text(s.back))
                 : null,
             right: Pressable(
-              enabled: c.canGoNext && !_approving,
+              enabled: ready,
               child: FilledButton(
-                onPressed: !c.canGoNext || _approving
+                onPressed: !ready
                     ? null
                     : last
                     ? Haptics.on(_approve, HapticKind.confirm)
-                    : Haptics.on(c.next),
-                child: _approving
+                    : Haptics.on(_next),
+                child: _busy
                     ? const SizedBox.square(
                         dimension: 26,
                         child: CircularProgressIndicator(strokeWidth: 3),
@@ -242,35 +277,18 @@ class _WizardScreenState extends State<WizardScreen> {
   }
 }
 
-class _Progress extends StatelessWidget {
-  const _Progress({required this.at, required this.of});
-
-  final int at;
-  final int of;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      for (var i = 1; i <= of; i++) ...[
-        if (i > 1) const SizedBox(width: 5),
-        Expanded(
-          child: Container(
-            height: 5,
-            decoration: BoxDecoration(
-              color: i <= at ? AppColors.amber : AppColors.hairline,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-        ),
-      ],
-    ],
-  );
-}
-
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.right, this.left, this.wide = false});
+  const _BottomBar({
+    required this.right,
+    this.left,
+    this.wide = false,
+    this.status,
+  });
 
   final Widget? left;
+
+  /// Done and total, shown as a bar and a line above the buttons.
+  final (int, int)? status;
   final Widget right;
 
   /// Give the main button more room — "Approve and add" is three words.
@@ -278,26 +296,42 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      color: AppColors.paper,
-      border: Border(top: BorderSide(color: AppColors.hairline)),
-    ),
+    color: Theme.of(context).colorScheme.surfaceContainer,
     padding: const EdgeInsets.fromLTRB(12, 12, 20, 12),
     child: SafeArea(
       top: false,
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            flex: wide ? 2 : 1,
-            // heightFactor 1: a bottom bar gets the whole screen's height as a
-            // loose limit, and a plain Align would take all of it.
-            child: Align(
-              alignment: Alignment.centerLeft,
-              heightFactor: 1,
-              child: left,
+          if (status case (final done, final total)) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 0, 6),
+              child: Text(
+                L10n.of(context).checkedOf(done, total),
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 0, 10),
+              child: StepProgress(value: done / total),
+            ),
+          ],
+          Row(
+            children: [
+              Expanded(
+                flex: wide ? 2 : 1,
+                // heightFactor 1: a bottom bar gets the whole screen's height as a
+                // loose limit, and a plain Align would take all of it.
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  heightFactor: 1,
+                  child: left,
+                ),
+              ),
+              Expanded(flex: wide ? 3 : 1, child: right),
+            ],
           ),
-          Expanded(flex: wide ? 3 : 1, child: right),
         ],
       ),
     ),
@@ -313,10 +347,10 @@ class _OfflineBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
-    color: AppColors.amberSoft,
+    color: context.brand.soft,
     child: Row(
       children: [
-        const Icon(Icons.cloud_off_rounded, color: AppColors.amberDark),
+        Icon(Icons.cloud_off_rounded, color: context.colors.primary),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/strings_recording.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import 'recording_controller.dart';
 
@@ -117,8 +116,8 @@ class _RecordingFeedbackState extends State<RecordingFeedback>
   Widget _live(BuildContext context, RecordingController c) {
     final s = L10n.of(context);
     return _Panel(
-      fill: AppColors.redSoft,
-      border: AppColors.red,
+      fill: context.colors.errorContainer,
+      border: context.colors.error,
       child: Row(
         children: [
           FadeTransition(
@@ -126,8 +125,8 @@ class _RecordingFeedbackState extends State<RecordingFeedback>
             child: Container(
               width: 16,
               height: 16,
-              decoration: const BoxDecoration(
-                color: AppColors.red,
+              decoration: BoxDecoration(
+                color: context.colors.error,
                 shape: BoxShape.circle,
               ),
             ),
@@ -136,20 +135,20 @@ class _RecordingFeedbackState extends State<RecordingFeedback>
           Expanded(
             child: Text(
               widget.liveLabel,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AppColors.red,
+                color: context.colors.error,
               ),
             ),
           ),
           const SizedBox(width: 10),
           Text(
             RecordingController.clock(c.elapsed),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w700,
-              color: AppColors.ink,
+              color: context.colors.onSurface,
               fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
@@ -170,26 +169,26 @@ class _RecordingFeedbackState extends State<RecordingFeedback>
         ? null
         : RecordingController.clock(c.length!);
     return _Panel(
-      fill: AppColors.greenSoft,
-      border: AppColors.green,
+      fill: context.brand.successContainer,
+      border: context.brand.success,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.check_circle_rounded,
-                color: AppColors.green,
+                color: context.brand.success,
                 size: 28,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   s.recordedFor(length),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.green,
+                    color: context.brand.success,
                   ),
                 ),
               ),
@@ -216,7 +215,7 @@ class _RecordingFeedbackState extends State<RecordingFeedback>
                   icon: Icons.delete_outline_rounded,
                   label: s.deleteRecording,
                   onTap: widget.onDelete!,
-                  color: AppColors.red,
+                  color: context.colors.error,
                 ),
             ],
           ),
@@ -228,26 +227,26 @@ class _RecordingFeedbackState extends State<RecordingFeedback>
   Widget _nothing(BuildContext context, RecordingController c) {
     final s = L10n.of(context);
     return _Panel(
-      fill: AppColors.warnSoft,
-      border: AppColors.warn,
+      fill: context.brand.warningContainer,
+      border: context.brand.warning,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.hearing_disabled_rounded,
-                color: AppColors.warn,
+                color: context.brand.warning,
                 size: 28,
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   s.nothingHeard,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
+                    color: context.colors.onSurface,
                   ),
                 ),
               ),
@@ -256,10 +255,10 @@ class _RecordingFeedbackState extends State<RecordingFeedback>
           const SizedBox(height: 4),
           Text(
             c.phase == RecordingPhase.tooShort ? s.tooShortWhy : s.silentWhy,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: AppColors.muted,
+              color: context.colors.onSurfaceVariant,
               height: 1.25,
             ),
           ),
@@ -304,18 +303,20 @@ class _Action extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.color = AppColors.ink,
+    this.color,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final Color color;
+
+  /// Defaults to the text colour.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => TextButton.icon(
     style: TextButton.styleFrom(
-      foregroundColor: color,
+      foregroundColor: color ?? context.colors.onSurface,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       textStyle: const TextStyle(
         fontFamily: AppTheme.fontFamily,
@@ -348,7 +349,7 @@ class _LevelMeter extends StatelessWidget {
             width: 4,
             height: 4 + v * 30,
             decoration: BoxDecoration(
-              color: AppColors.red,
+              color: context.colors.error,
               borderRadius: BorderRadius.circular(2),
             ),
           ),

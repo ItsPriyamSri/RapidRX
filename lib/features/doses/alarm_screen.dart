@@ -1,11 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
+
+import '../../core/l10n/strings_flow.dart';
+import '../../domain/dose_clock.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/strings_alarm.dart';
 import '../../core/plain_language.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/step_progress.dart';
 import '../../core/voice/voice_prompt.dart';
 import '../../core/widgets/pictograms.dart';
 import '../../domain/medicine_form.dart';
@@ -15,23 +21,22 @@ import '../../platform/dose_reminders.dart';
 import '../../platform/photo_thumb.dart';
 import 'dose_log_store.dart';
 
-/// A picture of the medicine, if there is one. Injectable so a stored strip
-/// crop — or a test — can supply it; null falls back to the form pictogram.
-typedef MedicinePhoto = Widget? Function(ScheduledMedicine medicine);
+/// A strip photo by its stored path. Injectable so a test can supply one;
+/// null falls back to the form pictogram.
+typedef MedicinePhoto = Widget? Function(String path);
 
-Widget? storedPhoto(ScheduledMedicine m) =>
-    m.imagePath == null ? null : photoThumb(m.imagePath!, size: 96);
+Widget? storedPhoto(String path) => photoThumb(path, size: 160);
 
-/// What wakes the phone when a dose is due.
+/// What wakes the phone when a dose is due: one medicine at a time.
 ///
-/// One question, two answers, nothing else to press. The medicines are shown
-/// the way the strip in the patient's hand looks: a photo when one exists,
-/// the name in English letters, and the dose as pictures.
-///
-/// **Yes** logs the whole slot and cancels its alarms — the same log the
-/// dose screen writes. **No / Later** writes nothing: the dose is still due,
-/// and the +30 nudge (if it is still ahead) stays set. A demo writes nothing
-/// either way.
+/// Each page shows the strip as it looks in the patient's hand (front and
+/// back photos, or the form pictogram), the name in English letters and the
+/// dose as pictures. **Yes, taken** logs that medicine and moves on; on the
+/// last one it reads **Taken all**, and only then are the slot's remaining
+/// alarms cancelled. **Not now** asks first, then closes the app: what was
+/// answered stays taken, the rest stays due, and the next alarm (or opening
+/// the app) starts again from the first medicine not taken. A demo writes
+/// nothing.
 class AlarmScreen extends StatefulWidget {
   const AlarmScreen({
     super.key,
@@ -45,55 +50,115 @@ class AlarmScreen extends StatefulWidget {
     this.photoOf = storedPhoto,
     this.onTaken,
     this.onLater,
+    this.quit = SystemNavigator.pop,
   });
 
   final DoseSlot slot;
   final DateTime date;
+
+  /// Everything due in the slot; ones already answered Yes are skipped.
   final List<ScheduledMedicine> medicines;
   final DoseLogStore logs;
 
-  /// Where the slot's alarms are cancelled on "Yes". Null in a golden.
+  /// Where the slot's alarms are cancelled once it is complete. Null in a
+  /// golden.
   final DoseReminders? reminders;
   final DateTime Function() clock;
   final bool demo;
   final MedicinePhoto photoOf;
 
-  /// After the screen has closed: the caregiver alert and the re-sync. A slow
-  /// network must never hold the alarm open.
+  /// After the screen has closed with the slot complete: the caregiver
+  /// alert and the re-sync. A slow network must never hold the alarm open.
   final void Function(DoseSlot slot, DateTime date)? onTaken;
 
-  /// After "No / Later": re-sync, so the nudge is what the plan says it is.
+  /// After "Not now": re-sync, so the next alarm is what the plan says.
   final void Function(DoseSlot slot, DateTime date)? onLater;
+
+  /// Closes the app after "Not now". Injected by tests.
+  final Future<void> Function() quit;
 
   @override
   State<AlarmScreen> createState() => _AlarmScreenState();
 }
 
 class _AlarmScreenState extends State<AlarmScreen> {
+  late final List<ScheduledMedicine> _walk = () {
+    if (widget.demo) return widget.medicines;
+    final taken = widget.logs.takenIds(widget.date, widget.slot);
+    final left = [
+      for (final m in widget.medicines)
+        if (!taken.contains(m.id)) m,
+    ];
+    return left.isEmpty ? widget.medicines : left;
+  }();
+  int _i = 0;
   bool _busy = false;
 
-  Future<void> _taken() async {
+  ScheduledMedicine get _current => _walk[_i];
+  bool get _last => _i == _walk.length - 1;
+
+  /// After the third alarm the caretaker is told next, so the dialog says so.
+  bool get _lastAlarm => !widget.clock().isBefore(
+    DoseClock.alarmAt(widget.date, widget.slot, DoseClock.alarms - 1),
+  );
+
+  Future<void> _yes() async {
     setState(() => _busy = true);
+    var complete = _last;
     if (!widget.demo) {
-      await widget.logs.logTaken(
+      final log = await widget.logs.logOne(
         date: widget.date,
         slot: widget.slot,
-        medicineIds: [for (final m in widget.medicines) m.id],
+        medicineId: _current.id,
+        dueIds: [for (final m in widget.medicines) m.id],
         at: widget.clock(),
       );
-      // Before anything else: the nudge must never ring for a dose taken.
-      await widget.reminders?.cancelSlot(widget.slot);
+      complete = log.complete;
+      // Before anything else: no alarm may ring for a slot fully taken.
+      if (complete) await widget.reminders?.cancelSlot(widget.slot);
     }
     if (!mounted) return;
+    if (!_last) {
+      setState(() {
+        _i++;
+        _busy = false;
+      });
+      return;
+    }
     final s = L10n.of(context);
     _close(true, widget.demo ? s.alarmDemoDone : s.doseSaved);
-    if (!widget.demo) widget.onTaken?.call(widget.slot, widget.date);
+    if (!widget.demo && complete) {
+      widget.onTaken?.call(widget.slot, widget.date);
+    }
   }
 
-  void _later() {
+  Future<void> _notNow() async {
     final s = L10n.of(context);
-    _close(false, widget.demo ? s.alarmDemoDone : s.alarmLaterNote);
-    if (!widget.demo) widget.onLater?.call(widget.slot, widget.date);
+    final close = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(s.notNowTitle),
+        content: Text(_lastAlarm ? s.notNowLastBody : s.notNowBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(s.goBack),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(s.closeApp),
+          ),
+        ],
+      ),
+    );
+    if (close != true || !mounted) return;
+    if (widget.demo) {
+      _close(false, s.alarmDemoDone);
+      return;
+    }
+    widget.onLater?.call(widget.slot, widget.date);
+    Navigator.of(context).pop(false);
+    await widget.quit();
   }
 
   void _close(bool taken, String message) {
@@ -106,12 +171,13 @@ class _AlarmScreenState extends State<AlarmScreen> {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    final slotName = PlainLanguage.slot(widget.slot, s);
+    final still = MediaQuery.of(context).disableAnimations;
 
     return VoicePrompt(
-      text: spokenAlarm(s, widget.slot, widget.medicines),
+      key: ValueKey(_i),
+      text: spokenAlarm(s, widget.slot, _current, first: _i == 0),
       child: Scaffold(
-        backgroundColor: AppColors.paper,
+        backgroundColor: context.colors.surface,
         body: SafeArea(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,17 +187,15 @@ class _AlarmScreenState extends State<AlarmScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
                 child: Row(
                   children: [
-                    Container(
-                      width: 76,
-                      height: 76,
-                      decoration: const BoxDecoration(
-                        color: AppColors.amber,
-                        shape: BoxShape.circle,
-                      ),
+                    M3EShapeContainer(
+                      kind: M3EShapeKind.sunny,
+                      width: 80,
+                      height: 80,
+                      color: context.colors.tertiaryContainer,
                       child: Icon(
                         slotIcon(widget.slot),
-                        size: 44,
-                        color: AppColors.ink,
+                        size: 40,
+                        color: context.colors.onTertiaryContainer,
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -140,14 +204,16 @@ class _AlarmScreenState extends State<AlarmScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            slotName,
+                            PlainLanguage.slot(widget.slot, s),
                             style: text.headlineMedium?.copyWith(
                               fontSize: 34,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                           Text(
-                            s.alarmTitle,
+                            _walk.length > 1
+                                ? s.medicineOf(_i + 1, _walk.length)
+                                : s.takeMedicine,
                             style: text.bodyMedium?.copyWith(
                               fontSize: 22,
                               fontWeight: FontWeight.w600,
@@ -159,27 +225,44 @@ class _AlarmScreenState extends State<AlarmScreen> {
                   ],
                 ),
               ),
+              if (_walk.length > 1)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: StepProgress(value: (_i + 1) / _walk.length),
+                ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                  children: [
-                    for (final m in widget.medicines) ...[
+                child: AnimatedSwitcher(
+                  duration: still
+                      ? Duration.zero
+                      : const Duration(milliseconds: 350),
+                  switchInCurve: Curves.easeOutBack,
+                  transitionBuilder: (child, a) => SlideTransition(
+                    position: Tween(
+                      begin: const Offset(.25, 0),
+                      end: Offset.zero,
+                    ).animate(a),
+                    child: FadeTransition(opacity: a, child: child),
+                  ),
+                  child: ListView(
+                    key: ValueKey(_current.id),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                    children: [
                       _AlarmMedicine(
-                        medicine: m,
-                        photo: widget.photoOf(m),
+                        medicine: _current,
+                        front: _photo(_current.stripFront),
+                        back: _photo(_current.stripBack),
                         strings: s,
                       ),
-                      const SizedBox(height: 12),
                     ],
-                  ],
+                  ),
                 ),
               ),
               _Answers(
                 question: s.alarmQuestion,
-                yes: s.alarmTaken,
-                no: s.alarmLater,
-                onYes: _busy ? null : _taken,
-                onNo: _busy ? null : _later,
+                yes: _last ? s.takenAll : s.yesTaken,
+                no: s.notNow,
+                onYes: _busy ? null : _yes,
+                onNo: _busy ? null : _notNow,
               ),
             ],
           ),
@@ -187,17 +270,20 @@ class _AlarmScreenState extends State<AlarmScreen> {
       ),
     );
   }
+
+  Widget? _photo(String? path) => path == null ? null : widget.photoOf(path);
 }
 
-/// The alarm, read aloud: the slot, then each medicine with its dose, then
-/// the question.
+/// One page, read aloud: the slot on the first page, then the medicine with
+/// its dose, then the question.
 String spokenAlarm(
   AppStrings s,
   DoseSlot slot,
-  List<ScheduledMedicine> medicines,
-) => [
-  '${PlainLanguage.slot(slot, s)}. ${s.alarmTitle}.',
-  for (final m in medicines) '${m.name}, ${_doseWords(m.sig, s)}.',
+  ScheduledMedicine medicine, {
+  bool first = true,
+}) => [
+  if (first) '${PlainLanguage.slot(slot, s)}. ${s.alarmTitle}.',
+  '${medicine.name}, ${_doseWords(medicine.sig, s)}.',
   s.alarmQuestion,
   s.alarmPressYesOrNo,
 ].join(' ');
@@ -219,77 +305,125 @@ String _doseWords(Sig sig, AppStrings s) {
 class _AlarmMedicine extends StatelessWidget {
   const _AlarmMedicine({
     required this.medicine,
-    required this.photo,
+    required this.front,
+    required this.back,
     required this.strings,
   });
 
   final ScheduledMedicine medicine;
-  final Widget? photo;
+  final Widget? front;
+  final Widget? back;
   final AppStrings strings;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: '${medicine.name}. ${_doseWords(medicine.sig, strings)}',
-    child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppColors.hairline, width: 2),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 96,
-            height: 96,
-            child:
-                photo ??
-                FormPictogram(form: formOf(medicine.name), strings: strings),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // English letters, as on the strip in their hand.
-                Text(
-                  medicine.name,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
+  Widget build(BuildContext context) {
+    final strips = [
+      if (front != null) (front!, strings.stripFront),
+      if (back != null) (back!, strings.stripBack),
+    ];
+    return Semantics(
+      label: '${medicine.name}. ${_doseWords(medicine.sig, strings)}',
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: context.colors.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius + 4),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x14000000),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // The strip as it looks in the hand; the pictogram without one.
+            if (strips.isEmpty)
+              Center(
+                child: SizedBox(
+                  width: 140,
+                  height: 140,
+                  child: FormPictogram(
+                    form: formOf(medicine.name),
+                    strings: strings,
                   ),
                 ),
-                if (medicine.strength != null &&
-                    !medicine.name.contains(medicine.strength!))
-                  Text(
-                    medicine.strength!,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.muted,
+              )
+            else
+              Row(
+                children: [
+                  for (final (i, (photo, label)) in strips.indexed) ...[
+                    if (i > 0) const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          AspectRatio(
+                            aspectRatio: 1,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: FittedBox(
+                                fit: BoxFit.cover,
+                                clipBehavior: Clip.hardEdge,
+                                child: photo,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: context.colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    DoseDots(
-                      units: medicine.sig.unitsPerDose,
-                      strings: strings,
-                    ),
-                    FoodPictogram(food: medicine.sig.food, strings: strings),
                   ],
+                ],
+              ),
+            const SizedBox(height: 18),
+            // English letters, as on the strip in their hand.
+            Text(
+              medicine.name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: AppTheme.displayFamily,
+                fontFamilyFallback: AppTheme.fontFamilyFallback,
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+                height: 1.15,
+              ),
+            ),
+            if (medicine.strength != null &&
+                !medicine.name.contains(medicine.strength!))
+              Text(
+                medicine.strength!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  color: context.colors.onSurfaceVariant,
                 ),
+              ),
+            const SizedBox(height: 14),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                DoseDots(units: medicine.sig.unitsPerDose, strings: strings),
+                FoodPictogram(food: medicine.sig.food, strings: strings),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Answers extends StatelessWidget {
@@ -308,7 +442,7 @@ class _Answers extends StatelessWidget {
   final VoidCallback? onNo;
 
   static const _label = TextStyle(
-    fontFamily: AppTheme.fontFamily,
+    fontFamily: AppTheme.displayFamily,
     fontFamilyFallback: AppTheme.fontFamilyFallback,
     fontSize: 30,
     fontWeight: FontWeight.w800,
@@ -316,9 +450,11 @@ class _Answers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      color: AppColors.surface,
-      border: Border(top: BorderSide(color: AppColors.hairline, width: 2)),
+    decoration: BoxDecoration(
+      color: context.colors.surfaceContainer,
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppTheme.cardRadius),
+      ),
     ),
     padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
     child: Column(
@@ -337,26 +473,23 @@ class _Answers extends StatelessWidget {
         FilledButton.icon(
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(96),
-            backgroundColor: AppColors.green,
             textStyle: _label,
             iconSize: 40,
           ),
-          iconAlignment: IconAlignment.end,
           icon: const Icon(Icons.check_rounded),
           onPressed: onYes,
           label: Text(yes),
         ),
         const SizedBox(height: 12),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(84),
-            foregroundColor: AppColors.red,
-            side: const BorderSide(color: AppColors.red, width: 3),
+        FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(80),
+            backgroundColor: context.brand.soft,
+            foregroundColor: context.colors.onSurface,
             textStyle: _label.copyWith(fontSize: 26),
             iconSize: 34,
           ),
-          iconAlignment: IconAlignment.end,
-          icon: const Icon(Icons.close_rounded),
+          icon: const Icon(Icons.schedule_rounded),
           onPressed: onNo,
           label: Text(no),
         ),
@@ -372,17 +505,21 @@ class _DemoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    color: AppColors.ink,
+    color: context.colors.tertiaryContainer,
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
     child: Row(
       children: [
-        const Icon(Icons.science_outlined, color: AppColors.amber, size: 24),
+        Icon(
+          Icons.science_outlined,
+          color: context.colors.onTertiaryContainer,
+          size: 24,
+        ),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: context.colors.onTertiaryContainer,
               fontSize: 17,
               fontWeight: FontWeight.w700,
             ),

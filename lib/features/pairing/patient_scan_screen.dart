@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/feedback/haptics.dart';
 import '../../core/feedback/pressable.dart';
@@ -6,7 +6,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/strings_caretaker.dart';
 import '../../core/storage/app_prefs.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/onboarding_scaffold.dart';
 import '../../platform/qr_scanner.dart';
 import '../caregiver/whatsapp_alerts.dart';
@@ -136,9 +136,9 @@ class _PatientScanScreenState extends State<PatientScanScreen> {
           Text(
             pairingErrorMessage(p.error!, s),
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
-              color: AppColors.red,
+              color: context.colors.error,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -169,7 +169,7 @@ class _PatientScanScreenState extends State<PatientScanScreen> {
       ScanProblem.failed => s.cameraFailed,
     };
     return ColoredBox(
-      color: AppColors.paper,
+      color: context.colors.surface,
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(16),

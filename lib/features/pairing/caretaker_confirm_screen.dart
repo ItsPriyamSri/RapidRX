@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/strings_caretaker.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/onboarding_scaffold.dart';
 import 'caretaker_pairing.dart';
 
@@ -57,9 +57,9 @@ class _CaretakerConfirmScreenState extends State<CaretakerConfirmScreen> {
       context: context,
       barrierDismissible: false,
       builder: (d) => AlertDialog(
-        icon: const Icon(
+        icon: Icon(
           Icons.check_circle_rounded,
-          color: AppColors.green,
+          color: d.brand.success,
           size: 56,
         ),
         title: Text(s.connectionSuccessful, textAlign: TextAlign.center),

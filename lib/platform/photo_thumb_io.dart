@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../core/theme/app_colors.dart';
+import '../core/theme/app_theme.dart';
 
 Widget photoThumb(String path, double size) {
   final file = File(path);
@@ -21,9 +21,11 @@ Widget photoThumb(String path, double size) {
   );
 }
 
-Widget _blank(double size) => Container(
-  width: size,
-  height: size,
-  color: AppColors.hairline,
-  child: const Icon(Icons.image_outlined, color: AppColors.muted),
+Widget _blank(double size) => Builder(
+  builder: (context) => Container(
+    width: size,
+    height: size,
+    color: context.colors.outlineVariant,
+    child: Icon(Icons.image_outlined, color: context.colors.onSurfaceVariant),
+  ),
 );

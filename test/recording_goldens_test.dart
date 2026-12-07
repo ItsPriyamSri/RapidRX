@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapidrx/core/l10n/app_language.dart';
 import 'package:rapidrx/core/l10n/l10n.dart';
-import 'package:rapidrx/features/wizard/wizard_screen.dart';
-import 'package:rapidrx/platform/gallery_scanner.dart';
+import 'package:rapidrx/domain/mention.dart';
+import 'package:rapidrx/features/wizard/input_pages.dart';
 
 import 'support/fake_haptics.dart';
 import 'support/golden_harness.dart';
@@ -27,11 +27,9 @@ void main() {
     usePhoneSurface(tester, size: Size(412, height));
     await tester.pumpWidget(
       themed(
-        WizardScreen(
+        VoiceInputPage(
           controller: await wizard(),
-          consent: (_) async => true,
-          scanner: FakeScanner(const ScanOutcome.unsupported()),
-          photos: FakePhotos(const []),
+          who: SourceKind.doctor,
           dictation: stt,
           audio: mic,
           player: FakeClipPlayer(),
@@ -42,7 +40,7 @@ void main() {
     await tester.pump();
   }
 
-  Finder speak() => find.byWidgetPredicate((w) => w is FilledButton).first;
+  Finder speak() => find.byKey(const ValueKey('speak'));
 
   /// A voice rising and falling, as the meter would see it.
   Future<void> talk(WidgetTester tester, Duration total) async {

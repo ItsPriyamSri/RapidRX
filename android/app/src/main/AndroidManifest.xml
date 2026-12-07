@@ -23,6 +23,10 @@
          lets the person turn it off per app, and a Play Store build would
          have to justify it (ADR-60). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- The caretaker's SMS when a dose is still not taken at +75, sent from
+         this phone so it works with the app closed. Asked for only once a
+         caretaker is linked. A Play Store build would need a declaration. -->
+    <uses-permission android:name="android.permission.SEND_SMS"/>
 
     <application
         android:label="RapidRX"
@@ -65,6 +69,9 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <receiver
+            android:exported="false"
+            android:name=".CaretakerSmsReceiver"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -61,6 +61,11 @@ class AppPrefs {
   bool? get voiceHelp => _prefs.getBool(_voiceHelp);
   Future<void> setVoiceHelp(bool on) => _prefs.setBool(_voiceHelp, on);
 
+  /// The patient's own clock time per slot, as [DoseClock.encode] writes it.
+  String? get slotTimes => _prefs.getString('slot_times');
+  Future<void> setSlotTimes(String encoded) =>
+      _prefs.setString('slot_times', encoded);
+
   String? get phoneNumber => _prefs.getString(_phone);
   Future<void> setPhoneNumber(String phone) => _prefs.setString(_phone, phone);
 

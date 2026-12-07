@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../domain/medicine_form.dart';
 import '../../domain/sig.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/strings_alarm.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// The slot's picture: a sunrise, a high sun, a sunset, a moon.
 IconData slotIcon(DoseSlot s) => switch (s) {
@@ -30,7 +30,7 @@ class FoodPictogram extends StatelessWidget {
         Icon(
           before ? Icons.no_meals_rounded : Icons.restaurant_rounded,
           size: 22,
-          color: AppColors.inkSoft,
+          color: context.colors.onSurfaceVariant,
         ),
         const SizedBox(width: 8),
         Text(
@@ -85,10 +85,14 @@ class _Dot extends StatelessWidget {
     width: 12,
     height: 12,
     child: half
-        ? const Icon(Icons.contrast_rounded, size: 12, color: AppColors.ink)
-        : const DecoratedBox(
+        ? Icon(
+            Icons.contrast_rounded,
+            size: 12,
+            color: context.colors.onSurface,
+          )
+        : DecoratedBox(
             decoration: BoxDecoration(
-              color: AppColors.ink,
+              color: context.colors.onSurface,
               shape: BoxShape.circle,
             ),
           ),
@@ -104,9 +108,9 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     decoration: BoxDecoration(
-      color: AppColors.amberSoft.withValues(alpha: .6),
+      color: context.brand.soft.withValues(alpha: .6),
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: AppColors.hairline, width: 2),
+      border: Border.all(color: context.colors.outlineVariant, width: 2),
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: children),
   );
@@ -141,14 +145,18 @@ class FormPictogram extends StatelessWidget {
     width: size,
     height: size,
     decoration: BoxDecoration(
-      color: AppColors.amberSoft,
+      color: context.brand.soft,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.amberBorder, width: 2),
+      border: Border.all(color: context.colors.outlineVariant, width: 2),
     ),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(formIcon(form), size: size * .5, color: AppColors.inkSoft),
+        Icon(
+          formIcon(form),
+          size: size * .5,
+          color: context.colors.onSurfaceVariant,
+        ),
         const SizedBox(height: 2),
         Text(
           strings.formName(form),

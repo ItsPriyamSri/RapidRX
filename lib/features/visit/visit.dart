@@ -1,7 +1,7 @@
 import '../../domain/pharmacy_check.dart';
 
 /// Who checked what the phone understood from the doctor's words.
-enum Verifier { doctor, me }
+enum Verifier { doctor, pharmacist, me }
 
 enum NotePriority { low, medium, high }
 

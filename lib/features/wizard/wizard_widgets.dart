@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 
 /// The line under a step's title that says what to do and why.
@@ -33,19 +32,35 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (fill, border, ink) = switch (tone) {
       PillTone.neutral => (
-        AppColors.paper,
-        AppColors.hairline,
-        AppColors.muted,
+        context.colors.surface,
+        context.colors.outlineVariant,
+        context.colors.onSurfaceVariant,
       ),
       PillTone.amber => (
-        AppColors.amberSoft,
-        AppColors.amberBorder,
-        AppColors.ink,
+        context.brand.soft,
+        context.colors.outlineVariant,
+        context.colors.onSurface,
       ),
-      PillTone.strong => (AppColors.amber, AppColors.amberDark, AppColors.ink),
-      PillTone.green => (AppColors.surface, AppColors.green, AppColors.green),
-      PillTone.warn => (AppColors.warnSoft, AppColors.warn, AppColors.warn),
-      PillTone.red => (AppColors.redSoft, AppColors.red, AppColors.red),
+      PillTone.strong => (
+        context.colors.primaryContainer,
+        context.colors.primary,
+        context.colors.onSurface,
+      ),
+      PillTone.green => (
+        context.colors.surfaceContainerLowest,
+        context.brand.success,
+        context.brand.success,
+      ),
+      PillTone.warn => (
+        context.brand.warningContainer,
+        context.brand.warning,
+        context.brand.warning,
+      ),
+      PillTone.red => (
+        context.colors.errorContainer,
+        context.colors.error,
+        context.colors.error,
+      ),
     };
     final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -91,9 +106,9 @@ class InfoCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      color: AppColors.amberSoft,
+      color: context.brand.soft,
       borderRadius: BorderRadius.circular(AppTheme.radius),
-      border: Border.all(color: AppColors.amberBorder),
+      border: Border.all(color: context.colors.outlineVariant),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +116,7 @@ class InfoCard extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 26, color: AppColors.ink),
+            Icon(icon, size: 26, color: context.colors.onSurface),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -141,8 +156,8 @@ class ToneCard extends StatelessWidget {
     padding: padding,
     decoration: BoxDecoration(
       color: fill,
-      borderRadius: BorderRadius.circular(AppTheme.radius),
-      border: Border.all(color: border, width: 2),
+      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+      border: Border.all(color: border, width: 1.5),
     ),
     child: child,
   );

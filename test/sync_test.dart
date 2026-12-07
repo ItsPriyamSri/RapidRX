@@ -1,12 +1,7 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:cross_file/cross_file.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:rapidrx/ai/gemini_client.dart';
 import 'package:rapidrx/core/l10n/app_language.dart';
 import 'package:rapidrx/core/l10n/app_strings.dart';
 import 'package:rapidrx/core/storage/app_prefs.dart';
@@ -19,9 +14,7 @@ import 'package:rapidrx/features/patient/prescriptions_screen.dart';
 import 'package:rapidrx/features/sync/sync_queue.dart';
 import 'package:rapidrx/features/sync/sync_service.dart';
 import 'package:rapidrx/features/wizard/wizard_controller.dart';
-import 'package:rapidrx/features/wizard/wizard_models.dart';
 import 'package:rapidrx/features/wizard/wizard_screen.dart';
-import 'package:rapidrx/platform/gallery_scanner.dart';
 import 'package:rapidrx/platform/network_status.dart';
 import 'package:rapidrx/platform/notices.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,31 +30,6 @@ SyncJob job(String id, {String kind = 'x', DateTime? at}) => SyncJob(
   payload: const {},
   createdAt: at ?? DateTime(2026, 9, 26, 9),
 );
-
-String geminiReply() => jsonEncode({
-  'candidates': [
-    {
-      'content': {
-        'parts': [
-          {
-            'text': jsonEncode({
-              'medicines': [
-                {
-                  'name': 'Telma 40',
-                  'strength': '',
-                  'instruction': '1-0-1',
-                  'raw': 'Tab Telma 40 1-0-1',
-                  'uncertain': false,
-                },
-              ],
-              'notes': [],
-            }),
-          },
-        ],
-      },
-    },
-  ],
-});
 
 void main() {
   late SharedPreferences prefs;
@@ -153,20 +121,13 @@ void main() {
 
     tearDown(() => tmp.deleteSync(recursive: true));
 
-    SyncService service({List<String>? calls}) => SyncService(
+    SyncService service() => SyncService(
       queue: SyncQueue(prefs),
       network: net,
       notices: notices,
       strings: en,
       store: store,
       clock: () => now,
-      gemini: () => GeminiClient(
-        apiKey: 'k',
-        client: MockClient((_) async {
-          calls?.add('gemini');
-          return http.Response(geminiReply(), 200);
-        }),
-      ),
     );
 
     test('a capture with no signal: banner flag and one notice', () async {
@@ -194,73 +155,11 @@ void main() {
       );
     });
 
-    test(
-      'approval offline queues the handwriting read; reconnect drains it, '
-      'and the reading waits for review without touching the schedule',
-      () async {
-        final calls = <String>[];
-        final sync = service(calls: calls)..start();
-        final base = await wizard(ocr: {'rx.jpg': 'Rx\nTab Telma 40 1-0-1'});
-        final c = VisitWizardController(
-          visit: base.visit,
-          repository: base.repository,
-          store: store,
-          media: base.media,
-          recogniser: base.recogniser,
-          clock: () => now,
-          sync: sync,
-          readOnlineLater: true,
-        );
-        await c.skip();
-        await c.addPhotos([XFile(photo)]);
-        while (c.step != WizardStep.medicines) {
-          c.step == WizardStep.pharmacyWords ? await c.skip() : await c.next();
-        }
-        for (final r in c.rows) {
-          c.canConfirm(r) ? c.confirm(r) : c.leaveOut(r);
-        }
-        await c.next();
-        await c.approve();
-
-        expect(sync.queue.waitingFor('v1'), isTrue);
-        expect(calls, isEmpty, reason: 'offline: nothing was sent');
-        final before = store.active().map((m) => m.toJson()).toList();
-
-        net.online = true;
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-        await sync.drainNow();
-
-        expect(calls, ['gemini']);
-        expect(sync.queue.isEmpty, isTrue);
-        final record = store.records().single;
-        expect(record.onlineReading, contains('Telma 40'));
-        expect(
-          store.active().map((m) => m.toJson()).toList(),
-          before,
-          reason: 'a late reading never changes the schedule on its own',
-        );
-        expect(
-          notices.shown.map((n) => n.$1),
-          containsAll([NoticeIds.newReading, NoticeIds.synced]),
-        );
-        await sync.dispose();
-      },
-    );
-
-    test('online at approval: nothing is queued', () async {
+    test('an online-read job left by an older build is dropped', () async {
       net.online = true;
       final sync = service();
-      final base = await wizard();
-      final c = VisitWizardController(
-        visit: base.visit,
-        repository: base.repository,
-        store: store,
-        media: base.media,
-        recogniser: base.recogniser,
-        sync: sync,
-        readOnlineLater: true,
-      );
-      await c.approve();
+      await sync.queue.add(job('old', kind: 'gemini', at: now));
+      await sync.drainNow();
       expect(sync.queue.isEmpty, isTrue);
     });
 
@@ -303,7 +202,6 @@ void main() {
           WizardScreen(
             controller: c,
             consent: (_) async => true,
-            scanner: FakeScanner(const ScanOutcome.unsupported()),
             photos: FakePhotos(const []),
           ),
         ),

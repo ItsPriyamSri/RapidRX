@@ -10,7 +10,9 @@ class ScheduledMedicine {
     this.strength,
     this.active = true,
     this.purpose,
-    this.imagePath,
+    this.stripFront,
+    this.stripBack,
+    this.refId,
   });
 
   final String id;
@@ -27,22 +29,35 @@ class ScheduledMedicine {
   /// Quoted from the doctor, never inferred.
   final String? purpose;
 
-  /// A photo of this medicine's strip, when one was kept. Nothing stores one
-  /// yet; the alarm screen shows it when present and a form pictogram when
-  /// not.
-  final String? imagePath;
+  /// Photos of the strip, front and back, so the alarm shows the patient
+  /// exactly what to look for. A form pictogram stands in when absent.
+  final String? stripFront;
+  final String? stripBack;
 
-  ScheduledMedicine copyWith({Sig? sig, bool? active, DateTime? startDate}) =>
-      ScheduledMedicine(
-        id: id,
-        name: name,
-        strength: strength,
-        sig: sig ?? this.sig,
-        startDate: startDate ?? this.startDate,
-        active: active ?? this.active,
-        purpose: purpose,
-        imagePath: imagePath,
-      );
+  /// The medicine-list entry a person matched this to, or null when they
+  /// kept it as written ("not in our list").
+  final String? refId;
+
+  bool get hasStrip => stripFront != null || stripBack != null;
+
+  ScheduledMedicine copyWith({
+    Sig? sig,
+    bool? active,
+    DateTime? startDate,
+    String? stripFront,
+    String? stripBack,
+  }) => ScheduledMedicine(
+    id: id,
+    name: name,
+    strength: strength,
+    sig: sig ?? this.sig,
+    startDate: startDate ?? this.startDate,
+    active: active ?? this.active,
+    purpose: purpose,
+    stripFront: stripFront ?? this.stripFront,
+    stripBack: stripBack ?? this.stripBack,
+    refId: refId,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -52,7 +67,9 @@ class ScheduledMedicine {
     'startDate': startDate.toIso8601String(),
     'active': active,
     if (purpose != null) 'purpose': purpose,
-    if (imagePath != null) 'imagePath': imagePath,
+    if (stripFront != null) 'stripFront': stripFront,
+    if (stripBack != null) 'stripBack': stripBack,
+    if (refId != null) 'refId': refId,
   };
 
   factory ScheduledMedicine.fromJson(Map<String, Object?> j) =>
@@ -64,7 +81,10 @@ class ScheduledMedicine {
         startDate: DateTime.parse(j['startDate']! as String),
         active: j['active'] as bool? ?? true,
         purpose: j['purpose'] as String?,
-        imagePath: j['imagePath'] as String?,
+        // Older builds kept one photo as imagePath: it becomes the front.
+        stripFront: (j['stripFront'] ?? j['imagePath']) as String?,
+        stripBack: j['stripBack'] as String?,
+        refId: j['refId'] as String?,
       );
 }
 

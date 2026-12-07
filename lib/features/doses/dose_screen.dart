@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/feedback/haptics.dart';
 import '../../core/feedback/pressable.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/plain_language.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/voice/voice_guide.dart';
 import '../../core/voice/voice_prompt.dart';
@@ -83,7 +82,11 @@ class _DoseScreenState extends State<DoseScreen> {
           children: [
             Row(
               children: [
-                Icon(slotIcon(widget.slot), size: 36, color: AppColors.inkSoft),
+                Icon(
+                  slotIcon(widget.slot),
+                  size: 36,
+                  color: context.colors.onSurfaceVariant,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
@@ -109,9 +112,11 @@ class _DoseScreenState extends State<DoseScreen> {
           ],
         ),
         bottomNavigationBar: Container(
-          decoration: const BoxDecoration(
-            color: AppColors.paper,
-            border: Border(top: BorderSide(color: AppColors.hairline)),
+          decoration: BoxDecoration(
+            color: context.colors.surface,
+            border: Border(
+              top: BorderSide(color: context.colors.outlineVariant),
+            ),
           ),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
           child: SafeArea(
@@ -129,7 +134,7 @@ class _DoseScreenState extends State<DoseScreen> {
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(76),
-                      backgroundColor: AppColors.green,
+                      backgroundColor: context.brand.success,
                       textStyle: const TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontFamilyFallback: AppTheme.fontFamilyFallback,
@@ -140,7 +145,7 @@ class _DoseScreenState extends State<DoseScreen> {
                     // The tap shows at once: a spinner while the log is
                     // written, never a button that seems to ignore the finger.
                     icon: _saving
-                        ? const _Busy(color: AppColors.green)
+                        ? _Busy(color: context.brand.success)
                         : const Icon(Icons.check_circle_rounded, size: 32),
                     label: Text(s.allTaken),
                     onPressed: _all && !_saving
@@ -176,11 +181,15 @@ class _DoseRow extends StatelessWidget {
       button: true,
       label: medicine.name,
       child: Material(
-        color: ticked ? AppColors.greenSoft : AppColors.surface,
+        color: ticked
+            ? context.brand.successContainer
+            : context.colors.surfaceContainerLowest,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTheme.radius),
           side: BorderSide(
-            color: ticked ? AppColors.green : AppColors.hairline,
+            color: ticked
+                ? context.brand.success
+                : context.colors.outlineVariant,
             width: ticked ? 3 : 2,
           ),
         ),
@@ -197,7 +206,9 @@ class _DoseRow extends StatelessWidget {
                       ? Icons.check_circle_rounded
                       : Icons.radio_button_unchecked_rounded,
                   size: 42,
-                  color: ticked ? AppColors.green : AppColors.muted,
+                  color: ticked
+                      ? context.brand.success
+                      : context.colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 16),
                 Expanded(

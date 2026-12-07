@@ -37,12 +37,12 @@ void main() {
     strings: en,
   );
 
-  test('two per slot: at the time, and thirty minutes later', () {
+  test('three per slot: at the time, +30 and +60', () {
     final p = plan([
       med('TELMA 40', const Sig(slots: [m])),
     ], at(26, 6));
-    expect(p.map((r) => r.at), [at(26, 8), at(26, 8, 30)]);
-    expect(p.map((r) => r.nudge), [false, true]);
+    expect(p.map((r) => r.at), [at(26, 8), at(26, 8, 30), at(26, 9)]);
+    expect(p.map((r) => r.attempt), [0, 1, 2]);
     expect(p.first.body, 'TELMA 40');
   });
 
@@ -54,8 +54,8 @@ void main() {
       med('A', const Sig(slots: [m, n])),
     ], at(26, 6));
     expect(a.map((r) => r.id), b.map((r) => r.id));
-    expect(a.map((r) => r.id).toSet(), hasLength(4));
-    expect(ReminderPlanner.idFor(n, nudge: true), 7);
+    expect(a.map((r) => r.id).toSet(), hasLength(6));
+    expect(ReminderPlanner.idFor(n, 2), 11);
   });
 
   test('a taken slot never rings; the next one is tomorrow\'s', () {
@@ -66,15 +66,34 @@ void main() {
       at(26, 7),
       taken: {'26/morning'},
     );
-    expect(p.map((r) => r.at), [at(27, 8), at(27, 8, 30)]);
+    expect(p.map((r) => r.at), [at(27, 8), at(27, 8, 30), at(27, 9)]);
   });
 
-  test('between the two alarms, only the nudge is left', () {
+  test('after the first alarm, only the two nudges are left', () {
     final p = plan([
       med('A', const Sig(slots: [m])),
     ], at(26, 8, 10));
-    expect(p.first.at, at(26, 8, 30));
-    expect(p.first.nudge, isTrue);
+    expect(p.map((r) => r.at), [at(26, 8, 30), at(26, 9)]);
+    expect(p.every((r) => r.nudge), isTrue);
+  });
+
+  test('the caretaker is told at +75, once per slot, unless it is taken', () {
+    List<CaretakerAlert> alerts(DateTime now, {Set<String> taken = const {}}) =>
+        ReminderPlanner.caretakerAlerts(
+          medicines: [
+            med('A', const Sig(slots: [m, n])),
+          ],
+          taken: (d, s) => taken.contains('${d.day}/${s.name}'),
+          now: now,
+        );
+    expect(alerts(at(26, 6)).map((a) => a.at), [at(26, 9, 15), at(26, 22, 15)]);
+    expect(alerts(at(26, 6)).first.key, '2026-09-26T00:00:00.000|morning');
+    expect(alerts(at(26, 6), taken: {'26/morning'}).map((a) => a.at), [
+      at(27, 9, 15),
+      at(26, 22, 15),
+    ]);
+    // Past +75 today: tomorrow's.
+    expect(alerts(at(26, 9, 20)).first.at, at(27, 9, 15));
   });
 
   test('never for an SOS, a stopped medicine, or a finished course', () {

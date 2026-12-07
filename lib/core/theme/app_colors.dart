@@ -1,50 +1,39 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// The whole palette, in one place.
-///
-/// The status colours are darkened well past the Material defaults on purpose:
-/// they carry the green / amber / red language used on verification cards, strip
-/// checks and the dose calendar, and they have to stay apart for older eyes.
+/// Tangerine + amber: vibrant, lively and friendly. This file is the one
+/// place to swap colours; [AppTheme] turns it into the light and dark
+/// [ColorScheme]s and the [BrandColors] extension, and screens only ever read
+/// those (`context.colors`, `context.brand`).
 abstract final class AppColors {
-  /// Brand accent — the amber of the logo mark.
-  static const amber = Color(0xFFF6B20A);
+  // The reference palette.
+  static const tangerine = Color(0xFFF4511E); // primary
+  static const amber = Color(0xFFFFB300); // secondary
+  static const orange = Color(0xFFFB8C00); // tertiary
+  static const container = Color(0xFFFFE0B2);
+  static const surface = Color(0xFFFFF4E6);
+  static const background = Color(0xFFFFF8F1);
+  static const brown = Color(0xFF6B2E00); // on surface, secondary text
 
-  /// Accent on light fills, and "due now".
-  static const amberDark = Color(0xFFC98D00);
+  // Derived.
+  /// Body text: warm near-black, so long reading stays easy.
+  static const ink = Color(0xFF2B1708);
 
-  /// Attention fill.
-  static const amberSoft = Color(0xFFFFF7DA);
+  /// Dark text on amber and orange, which cannot carry white.
+  static const onAmber = Color(0xFF3D2000);
 
-  /// Attention border.
-  static const amberBorder = Color(0xFFD9C06C);
+  /// Soft tangerine for highlight cards, tiles and quiet buttons.
+  static const peach = Color(0xFFFFDCC8);
 
-  /// Primary text, and primary buttons.
-  static const ink = Color(0xFF111111);
+  static const outline = Color(0xFF9C7A66);
+  static const hairline = Color(0xFFEBD3C0);
 
-  /// Icons.
-  static const inkSoft = Color(0xFF1B1A17);
+  /// Taken: a warm green, the one non-orange status hue.
+  static const green = Color(0xFF2E7D32);
+  static const greenSoft = Color(0xFFDCEFD5);
 
-  /// Secondary text.
-  static const muted = Color(0xFF5D574B);
+  /// Due: orange text that passes 4.5:1 on the background.
+  static const dueText = Color(0xFF8A4B00);
 
-  /// Scaffold background.
-  static const paper = Color(0xFFFFFDF5);
-
-  /// Cards.
-  static const surface = Color(0xFFFFFFFF);
-
-  /// Borders.
-  static const hairline = Color(0xFFE4DDCB);
-
-  /// Agreed, and taken.
-  static const green = Color(0xFF1B7A3D);
-  static const greenSoft = Color(0xFFE3F3E8);
-
-  /// Needs a look.
-  static const warn = Color(0xFFB4690E);
-  static const warnSoft = Color(0xFFFDF0DC);
-
-  /// Conflict, and missed.
-  static const red = Color(0xFFB3261E);
-  static const redSoft = Color(0xFFFBE7E5);
+  static const red = Color(0xFFBA1A1A);
+  static const redSoft = Color(0xFFFFDAD6);
 }

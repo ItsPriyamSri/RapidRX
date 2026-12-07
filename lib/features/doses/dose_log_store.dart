@@ -12,13 +12,14 @@ enum DoseStatus { taken, missed, dueNow, notYet }
 /// How one day looks on the month calendar.
 enum DayMark { taken, missed, pending, nothingDue }
 
-/// One confirmed slot: "सब ले ली", pressed.
+/// One slot's answers. Complete once every medicine due in it was a Yes.
 class DoseLog {
   const DoseLog({
     required this.date,
     required this.slot,
     required this.confirmedAt,
     required this.taken,
+    this.complete = true,
   });
 
   /// Midnight of the day the slot belongs to.
@@ -26,8 +27,12 @@ class DoseLog {
   final DoseSlot slot;
   final DateTime confirmedAt;
 
-  /// The medicine ids ticked.
+  /// The medicine ids answered Yes.
   final List<String> taken;
+
+  /// Every due medicine answered Yes. A log written before per-medicine
+  /// answers existed was a whole-slot "taken", so it reads as complete.
+  final bool complete;
 
   Map<String, Object?> toJson() => {
     'date': date.toIso8601String(),
@@ -35,6 +40,7 @@ class DoseLog {
     'status': 'taken',
     'confirmedAt': confirmedAt.toIso8601String(),
     'taken': taken,
+    'complete': complete,
   };
 
   factory DoseLog.fromJson(Map<String, Object?> j) => DoseLog(
@@ -42,6 +48,7 @@ class DoseLog {
     slot: DoseSlot.values.byName(j['slot']! as String),
     confirmedAt: DateTime.parse(j['confirmedAt']! as String),
     taken: [for (final t in j['taken'] as List? ?? const []) t as String],
+    complete: j['complete'] as bool? ?? true,
   );
 }
 
@@ -85,11 +92,40 @@ class DoseLogStore {
     return null;
   }
 
+  /// Every due medicine answered Yes — fully taken.
+  bool isTaken(DateTime date, DoseSlot slot) =>
+      logFor(date, slot)?.complete ?? false;
+
+  /// The medicines in this slot already answered Yes.
+  Set<String> takenIds(DateTime date, DoseSlot slot) => {
+    ...?logFor(date, slot)?.taken,
+  };
+
+  /// One medicine answered Yes. The slot is complete once [dueIds] are all in.
+  Future<DoseLog> logOne({
+    required DateTime date,
+    required DoseSlot slot,
+    required String medicineId,
+    required Iterable<String> dueIds,
+    required DateTime at,
+  }) async {
+    final ids = {...takenIds(date, slot), medicineId};
+    await logTaken(
+      date: date,
+      slot: slot,
+      medicineIds: ids.toList(),
+      at: at,
+      complete: dueIds.every(ids.contains),
+    );
+    return logFor(date, slot)!;
+  }
+
   Future<void> logTaken({
     required DateTime date,
     required DoseSlot slot,
     required List<String> medicineIds,
     required DateTime at,
+    bool complete = true,
   }) async {
     final day = dayOf(date);
     final cutoff = dayOf(at).subtract(const Duration(days: keepDays));
@@ -98,7 +134,13 @@ class DoseLogStore {
         if (!(l.slot == slot && dayOf(l.date) == day) &&
             !l.date.isBefore(cutoff))
           l,
-      DoseLog(date: day, slot: slot, confirmedAt: at, taken: medicineIds),
+      DoseLog(
+        date: day,
+        slot: slot,
+        confirmedAt: at,
+        taken: medicineIds,
+        complete: complete,
+      ),
     ];
     await _prefs.setString(
       _key,
@@ -107,7 +149,7 @@ class DoseLogStore {
   }
 
   DoseStatus statusOf(DateTime now, DateTime date, DoseSlot slot) {
-    if (logFor(date, slot) != null) return DoseStatus.taken;
+    if (isTaken(date, slot)) return DoseStatus.taken;
     final today = dayOf(now), day = dayOf(date);
     if (day.isBefore(today)) return DoseStatus.missed;
     if (day.isAfter(today)) return DoseStatus.notYet;

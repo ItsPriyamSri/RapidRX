@@ -63,17 +63,13 @@ extension PharmacyStrings on AppStrings {
   // ── Answers ──────────────────────────────────────────────────────────────
   String get phPickThis => pick('This one', 'यही सही');
   String get phTakeIt => pick('Yes, I take it', 'हाँ, लेनी है');
-  String get phInList => pick(
-    'It is already in the list',
-    'यह सूची में पहले से है',
-  );
+  String get phInList =>
+      pick('It is already in the list', 'यह सूची में पहले से है');
   String get phNotMedicine => pick('It is not a medicine', 'यह दवाई नहीं है');
   String get phNeither =>
       pick('Neither — let me explain', 'दोनों नहीं — मुझे बताना है');
-  String get phExplainHint => pick(
-    'Say or write what happened',
-    'बोलकर या लिखकर बताएँ क्या हुआ',
-  );
+  String get phExplainHint =>
+      pick('Say or write what happened', 'बोलकर या लिखकर बताएँ क्या हुआ');
   String get phRecordNote =>
       pick('Record a voice note', 'आवाज़ में नोट रिकॉर्ड करें');
   String get phNoteSaved => pick('Voice note saved', 'आवाज़ का नोट सेव हुआ');
@@ -84,27 +80,21 @@ extension PharmacyStrings on AppStrings {
     'पक्का नहीं — बाद में केमिस्ट से पूछेंगे',
   );
   String get phDecideLater => pick('Decide later', 'बाद में तय करें');
-  String get phWhoAnswers =>
-      pick('Who is answering?', 'कौन जवाब दे रहा है?');
+  String get phWhoAnswers => pick('Who is answering?', 'कौन जवाब दे रहा है?');
   String get phByPatient => pick('Patient', 'मरीज़');
   String get phByCaretaker => pick('Caretaker', 'देखभाल करने वाले');
   String get phByDoctor => pick('Doctor', 'डॉक्टर');
 
   // ── On the card, afterwards ──────────────────────────────────────────────
-  String get phNotAnswered =>
-      pick('Not answered yet', 'अभी जवाब नहीं दिया');
+  String get phNotAnswered => pick('Not answered yet', 'अभी जवाब नहीं दिया');
   String get phStillNotSure => pick(
     'Not sure yet — ask the chemist',
     'अभी पक्का नहीं — केमिस्ट से पूछें',
   );
-  String phExplained(String text) => pick(
-    'Your explanation: “$text”',
-    'आपकी बात: “$text”',
-  );
-  String get phNeedsPick => pick(
-    'Still needs a pick or an edit',
-    'अभी भी चुनना या बदलना बाकी है',
-  );
+  String phExplained(String text) =>
+      pick('Your explanation: “$text”', 'आपकी बात: “$text”');
+  String get phNeedsPick =>
+      pick('Still needs a pick or an edit', 'अभी भी चुनना या बदलना बाकी है');
   String get phVoiceNoteKept =>
       pick('A voice note is kept', 'आवाज़ का नोट रखा है');
   String get phAnswered => pick('Answered', 'जवाब दिया');

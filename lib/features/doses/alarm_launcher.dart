@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_state.dart';
 import '../../core/l10n/app_strings.dart';
@@ -27,6 +27,7 @@ Future<bool> openDoseAlarm(
   required AppState state,
   DoseReminders? reminders,
   DateTime Function() clock = DateTime.now,
+  VoidCallback? onClosed,
 }) async {
   final store = await MedicineStore.load();
   final logs = await DoseLogStore.load();
@@ -37,7 +38,7 @@ Future<bool> openDoseAlarm(
   final open = DoseAlarm.shouldOpen(
     payload: payload,
     due: due,
-    alreadyTaken: logs.logFor(payload.date, payload.slot) != null,
+    alreadyTaken: logs.isTaken(payload.date, payload.slot),
   );
   if (!open || !navigator.mounted) return false;
 
@@ -49,29 +50,32 @@ Future<bool> openDoseAlarm(
     medicines: meds,
     logs: logs,
     strings: strings,
+    prefs: state.prefs,
   );
 
   unawaited(
-    navigator.push(
-      MaterialPageRoute<bool>(
-        builder: (_) => AlarmScreen(
-          slot: payload.slot,
-          date: payload.date,
-          medicines: due,
-          logs: logs,
-          reminders: alarms,
-          clock: clock,
-          demo: payload.demo,
-          onTaken: (slot, date) async {
-            await family.doseTaken(slot, date, now: clock());
-            await resync(store.active());
-          },
-          // Nothing was logged, so a full re-sync keeps the +30 nudge if it
-          // is still ahead — and never adds a third alarm.
-          onLater: (_, _) => resync(store.active()),
-        ),
-      ),
-    ),
+    navigator
+        .push(
+          MaterialPageRoute<bool>(
+            builder: (_) => AlarmScreen(
+              slot: payload.slot,
+              date: payload.date,
+              medicines: due,
+              logs: logs,
+              reminders: alarms,
+              clock: clock,
+              demo: payload.demo,
+              onTaken: (slot, date) async {
+                await family.doseTaken(slot, date, now: clock());
+                await resync(store.active());
+              },
+              // The slot is not complete, so a full re-sync keeps the alarms
+              // still ahead, and the caretaker SMS.
+              onLater: (_, _) => resync(store.active()),
+            ),
+          ),
+        )
+        .whenComplete(() => onClosed?.call()),
   );
   return true;
 }
@@ -96,7 +100,7 @@ Future<void> openDoseDemo(
   final target = DoseAlarm.demoTarget(
     medicines: store.active(),
     now: now,
-    taken: (date, slot) => logs.logFor(date, slot) != null,
+    taken: (date, slot) => logs.isTaken(date, slot),
   );
   if (!ring) {
     await openDoseAlarm(
@@ -136,6 +140,10 @@ class DoseAlarmRouter {
   /// Injected by tests.
   final DoseReminders? reminders;
   StreamSubscription<AlarmPayload>? _sub;
+  AppLifecycleListener? _life;
+
+  /// An alarm screen is up; resuming must not stack a second one.
+  bool _showing = false;
 
   // Built on first use, never in a constructor: the plugin talks to the
   // platform.
@@ -143,15 +151,42 @@ class DoseAlarmRouter {
 
   Future<void> start() async {
     _sub = _alarms.alarms.listen(_open);
+    _life = AppLifecycleListener(onResume: _resumeDue);
     final launch = await _alarms.launchAlarm();
-    if (launch != null) await _open(launch);
+    if (launch != null) {
+      await _open(launch);
+    } else {
+      await _resumeDue();
+    }
+  }
+
+  /// Opened without an alarm: a dose left at "Not now" is asked again.
+  Future<void> _resumeDue() async {
+    if (_showing) return;
+    final store = await MedicineStore.load();
+    final logs = await DoseLogStore.load();
+    final due = DoseAlarm.openNow(
+      medicines: store.active(),
+      now: DateTime.now(),
+      taken: logs.isTaken,
+    );
+    if (due != null) await _open(due);
   }
 
   Future<void> _open(AlarmPayload payload) async {
     final navigator = navigatorKey.currentState;
     if (navigator == null) return;
-    await openDoseAlarm(navigator, payload, state: state, reminders: _alarms);
+    _showing = await openDoseAlarm(
+      navigator,
+      payload,
+      state: state,
+      reminders: _alarms,
+      onClosed: () => _showing = false,
+    );
   }
 
-  void dispose() => _sub?.cancel();
+  void dispose() {
+    _sub?.cancel();
+    _life?.dispose();
+  }
 }

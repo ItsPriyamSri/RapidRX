@@ -25,7 +25,7 @@ class AppStrings {
 
   // ── Brand ────────────────────────────────────────────────────────────────
   String get appName => 'RapidRX';
-  String get tagline => _t('Every dose, on time', 'हर दवाई, सही समय');
+  String get tagline => _t('Every dose, on time', 'हर दवाई, समय पर');
 
   // ── Language (the one screen that is bilingual at once) ─────────────────
   static const languageQuestionEn = 'Which language are you comfortable in?';
@@ -120,8 +120,8 @@ class AppStrings {
       _t('What would you like to do?', 'आप क्या करना चाहते हैं?');
   String get newPrescription => _t('New prescription', 'नई पर्ची');
   String get newPrescriptionWhy => _t(
-    'Photograph a prescription, bill or strip',
-    'पर्ची, बिल या दवाई के पत्ते की फ़ोटो लें',
+    'Prescription, bill or what the doctor said',
+    'पर्चा, बिल या डॉक्टर ने क्या कहा',
   );
   String get myPrescriptions => _t('My prescriptions', 'मेरी पर्चियाँ');
   String get myPrescriptionsWhy =>
@@ -141,11 +141,10 @@ class AppStrings {
   String get account => _t('Account', 'खाता');
   String get changeRole =>
       _t('Change who is using the app', 'ऐप चलाने वाला बदलें');
-  String get startAgain =>
-      _t('Start again from the beginning', 'शुरू से फिर करें');
+  String get startAgain => _t('Start again', 'शुरू से फिर करें');
   String get startAgainWhy => _t(
-    'Your name, number and PIN will be asked again.',
-    'आपका नाम, नंबर और PIN फिर से पूछा जाएगा।',
+    'The welcome page will ask your details again. Medicines stay.',
+    'स्वागत पेज आपकी जानकारी फिर से पूछेगा। दवाइयाँ बनी रहेंगी।',
   );
 
   // ── Visit capture ───────────────────────────────────────────────────────
@@ -643,9 +642,6 @@ class AppStrings {
   // ── Doctor verification ─────────────────────────────────────────────────
   String get whoVerifies => _t('Who is verifying?', 'कौन जाँच रहा है?');
   String get verifierDoctor => _t('Doctor', 'डॉक्टर');
-  String get verifierPatient => _t('Me (patient)', 'मैं (मरीज़)');
-  String get verifierCaretaker =>
-      _t('Me (caretaker)', 'मैं (देखभाल करने वाला)');
   String get doctorCheckTitle =>
       _t('Doctor, is this what you said?', 'डॉक्टर साहब, क्या आपने यही कहा?');
   String get doctorCheckWhy => _t(

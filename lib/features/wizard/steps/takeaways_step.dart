@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/l10n.dart';
 import '../../../core/plain_language.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/mention.dart';
 import '../wizard_controller.dart';
@@ -103,15 +102,17 @@ class _TakeawayCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final line = row.rawInstruction ?? PlainLanguage.describe(row.sig, s);
     return Material(
-      color: row.ticked ? AppColors.greenSoft : AppColors.surface,
+      color: row.ticked
+          ? context.brand.successContainer
+          : context.colors.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radius),
         side: BorderSide(
           color: row.ticked
-              ? AppColors.green
+              ? context.brand.success
               : row.clear
-              ? AppColors.hairline
-              : AppColors.warn,
+              ? context.colors.outlineVariant
+              : context.brand.warning,
           width: 2,
         ),
       ),
@@ -126,7 +127,7 @@ class _TakeawayCard extends StatelessWidget {
               Checkbox(
                 value: row.ticked,
                 onChanged: (_) => onToggle(),
-                activeColor: AppColors.green,
+                activeColor: context.brand.success,
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -151,7 +152,7 @@ class _TakeawayCard extends StatelessWidget {
                           icon: const Icon(Icons.edit_outlined, size: 22),
                           label: Text(s.edit),
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.muted,
+                            foregroundColor: context.colors.onSurfaceVariant,
                           ),
                           onPressed: onEdit,
                         ),
@@ -214,7 +215,7 @@ Future<(String, String)?> showEditMedicineSheet(
   return showModalBottomSheet<(String, String)>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paper,
+    backgroundColor: context.colors.surface,
     showDragHandle: true,
     builder: (sheet) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),

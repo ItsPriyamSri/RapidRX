@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 /// The R-star mark, on its amber rounded square.
 class RxLogo extends StatelessWidget {
@@ -39,9 +39,9 @@ class _Fallback extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: AppColors.amber,
+        color: context.colors.primaryContainer,
         borderRadius: BorderRadius.circular(size * .2),
-        border: Border.all(color: AppColors.ink, width: size * .03),
+        border: Border.all(color: context.colors.onSurface, width: size * .03),
       ),
       child: Text(
         'R',
@@ -49,7 +49,7 @@ class _Fallback extends StatelessWidget {
           fontSize: size * .55,
           fontWeight: FontWeight.w700,
           fontStyle: FontStyle.italic,
-          color: AppColors.ink,
+          color: context.colors.onSurface,
         ),
       ),
     );

@@ -19,7 +19,6 @@ function Get-DartDefines {
   if (Test-Path $local) { . $local }
 
   $names = @(
-    'GEMINI_API_KEY',
     'TWILIO_ACCOUNT_SID',
     'TWILIO_AUTH_TOKEN',
     'TWILIO_WHATSAPP_FROM'

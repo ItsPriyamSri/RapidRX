@@ -60,13 +60,13 @@ class MedicineStore {
     await _write(_records, [for (final r in records) r.toJson()]);
   }
 
-  /// Attach a reading that arrived after approval, for review.
-  Future<void> attachOnlineReading(String visitId, String json) async {
-    final records = [
-      for (final r in _readList(_records, PrescriptionRecord.fromJson))
-        r.id == visitId ? r.withOnlineReading(json) : r,
+  /// The strip photos for one medicine; null leaves a side as it was.
+  Future<void> setStrips(String id, {String? front, String? back}) async {
+    final all = [
+      for (final m in medicines())
+        m.id == id ? m.copyWith(stripFront: front, stripBack: back) : m,
     ];
-    await _write(_records, [for (final r in records) r.toJson()]);
+    await _write(_medicines, [for (final m in all) m.toJson()]);
   }
 
   Future<void> stop(String id) async {

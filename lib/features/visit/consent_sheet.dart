@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/voice/voice_prompt.dart';
 
@@ -13,7 +12,7 @@ Future<bool> askConsent(BuildContext context) async {
   final agreed = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.paper,
+    backgroundColor: context.colors.surface,
     showDragHandle: true,
     builder: (_) => const ConsentSheet(),
   );
@@ -36,10 +35,10 @@ class ConsentSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(
+              Icon(
                 Icons.lock_outline_rounded,
                 size: 44,
-                color: AppColors.inkSoft,
+                color: context.colors.onSurfaceVariant,
               ),
               const SizedBox(height: 12),
               Text(

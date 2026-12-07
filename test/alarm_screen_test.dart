@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapidrx/core/app_state.dart';
 import 'package:rapidrx/core/l10n/app_language.dart';
@@ -8,6 +8,7 @@ import 'package:rapidrx/core/voice/speech_engine.dart';
 import 'package:rapidrx/core/voice/voice_guide.dart';
 import 'package:rapidrx/core/widgets/pictograms.dart';
 import 'package:rapidrx/domain/dose_alarm.dart';
+import 'package:rapidrx/domain/dose_clock.dart';
 import 'package:rapidrx/domain/medicine_form.dart';
 import 'package:rapidrx/domain/reminder_planner.dart';
 import 'package:rapidrx/domain/scheduled_medicine.dart';
@@ -77,9 +78,12 @@ class FakeEngine implements SpeechEngine {
   final spoken = <String>[];
 
   @override
-  Future<bool> speak(String text, AppLanguage language) async {
+  String get name => 'fake';
+
+  @override
+  Future<SpeakResult> speak(String text, AppLanguage language) async {
     spoken.add(text);
-    return true;
+    return SpeakResult.spoke(name);
   }
 
   @override
@@ -89,11 +93,13 @@ class FakeEngine implements SpeechEngine {
 void main() {
   late DoseLogStore logs;
   late FakeReminders reminders;
+  var quits = 0;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     logs = await DoseLogStore.load();
     reminders = FakeReminders();
+    quits = 0;
   });
 
   AlarmScreen alarm(
@@ -102,17 +108,19 @@ void main() {
     MedicinePhoto photoOf = storedPhoto,
     void Function(DoseSlot, DateTime)? onTaken,
     void Function(DoseSlot, DateTime)? onLater,
+    DateTime? at,
   }) => AlarmScreen(
     slot: m,
     date: now,
     medicines: meds,
     logs: logs,
     reminders: reminders,
-    clock: () => now,
+    clock: () => at ?? now,
     demo: demo,
     photoOf: photoOf,
     onTaken: onTaken,
     onLater: onLater,
+    quit: () async => quits++,
   );
 
   /// The alarm pushed over a plain page, as the app pushes it; returns what
@@ -141,7 +149,7 @@ void main() {
   }
 
   group('answers', () {
-    testWidgets('Yes logs the slot, cancels its alarms, and closes', (
+    testWidgets('one medicine: Taken all logs it, cancels, and closes', (
       tester,
     ) async {
       final taken = <DoseSlot>[];
@@ -149,90 +157,146 @@ void main() {
         tester,
         alarm([telma], onTaken: (slot, _) => taken.add(slot)),
       );
-      await tester.tap(find.text('Yes, taken'));
+      await tester.tap(find.text('Taken all'));
       await tester.pumpAndSettle();
 
       expect(logs.logFor(now, m)!.taken, ['telma-40']);
+      expect(logs.isTaken(now, m), isTrue);
       expect(reminders.cancelled, [m]);
       expect(taken, [m]);
       expect(results, [true]);
       expect(find.text('Saved. Well done.'), findsOneWidget);
     });
 
-    testWidgets('No logs nothing, cancels nothing, and re-syncs', (
+    testWidgets('one page per medicine; Yes logs each, Taken all on the last', (
+      tester,
+    ) async {
+      await pushAlarm(tester, alarm([telma, glycomet, pan]));
+      expect(find.text('Medicine 1 of 3'), findsOneWidget);
+      expect(find.text('TELMA 40'), findsOneWidget);
+      expect(find.text('GLYCOMET 500'), findsNothing);
+
+      await tester.tap(find.text('Yes, taken'));
+      await tester.pumpAndSettle();
+      expect(find.text('Medicine 2 of 3'), findsOneWidget);
+      expect(find.text('GLYCOMET 500'), findsOneWidget);
+      expect(logs.takenIds(now, m), {'telma-40'});
+      expect(logs.isTaken(now, m), isFalse, reason: 'two still due');
+      expect(reminders.cancelled, isEmpty, reason: 'alarms stay set');
+
+      await tester.tap(find.text('Yes, taken'));
+      await tester.pumpAndSettle();
+      expect(find.text('Taken all'), findsOneWidget);
+      await tester.tap(find.text('Taken all'));
+      await tester.pumpAndSettle();
+      expect(logs.isTaken(now, m), isTrue);
+      expect(reminders.cancelled, [m]);
+    });
+
+    testWidgets('Not now asks first; Go back stays on the medicine', (
+      tester,
+    ) async {
+      await pushAlarm(tester, alarm([telma]));
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Close for now?'), findsOneWidget);
+      expect(find.textContaining('30 minutes'), findsOneWidget);
+      await tester.tap(find.text('Go back'));
+      await tester.pumpAndSettle();
+      expect(find.text('TELMA 40'), findsOneWidget);
+      expect(quits, 0);
+    });
+
+    testWidgets('Not now, confirmed: keeps what was taken, closes the app', (
       tester,
     ) async {
       final later = <DoseSlot>[];
       final results = await pushAlarm(
         tester,
-        alarm([telma], onLater: (slot, _) => later.add(slot)),
+        alarm([telma, glycomet], onLater: (slot, _) => later.add(slot)),
       );
-      await tester.tap(find.text('No / Later'));
+      await tester.tap(find.text('Yes, taken'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Close the app'));
       await tester.pumpAndSettle();
 
-      expect(logs.logFor(now, m), isNull);
+      expect(logs.takenIds(now, m), {'telma-40'});
       expect(logs.statusOf(now, now, m), DoseStatus.dueNow);
-      expect(reminders.cancelled, isEmpty, reason: 'the nudge stays set');
+      expect(reminders.cancelled, isEmpty, reason: 'the next alarm stays');
       expect(later, [m]);
       expect(results, [false]);
-      expect(find.text('Not saved. The dose is still due.'), findsOneWidget);
+      expect(quits, 1);
+    });
+
+    testWidgets('after the third alarm, Not now says the caretaker is told', (
+      tester,
+    ) async {
+      await pushAlarm(
+        tester,
+        alarm([telma], at: now.add(const Duration(minutes: 61))),
+      );
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('caretaker will be told'), findsOneWidget);
+    });
+
+    testWidgets('reopened, the walk starts at the first medicine not taken', (
+      tester,
+    ) async {
+      await logs.logOne(
+        date: now,
+        slot: m,
+        medicineId: 'telma-40',
+        dueIds: const ['telma-40', 'glycomet-500'],
+        at: now,
+      );
+      await pushAlarm(tester, alarm([telma, glycomet]));
+      expect(find.text('TELMA 40'), findsNothing);
+      expect(find.text('GLYCOMET 500'), findsOneWidget);
+      expect(find.text('Taken all'), findsOneWidget);
     });
 
     testWidgets('a demo writes nothing, whichever is pressed', (tester) async {
       await pushAlarm(tester, alarm([telma], demo: true));
       expect(find.text('Demo — nothing on this screen is saved'), findsOne);
-      await tester.tap(find.text('Yes, taken'));
+      await tester.tap(find.text('Taken all'));
       await tester.pumpAndSettle();
       expect(logs.logFor(now, m), isNull);
       expect(reminders.cancelled, isEmpty);
+      expect(quits, 0);
     });
   });
 
   group('what it shows', () {
-    testWidgets('every medicine in the slot, and Yes logs them all', (
-      tester,
-    ) async {
-      await pushAlarm(tester, alarm([telma, glycomet, pan]));
-      for (final name in ['TELMA 40', 'GLYCOMET 500', 'PAN 40 CAP']) {
-        expect(find.text(name), findsOneWidget, reason: name);
-      }
-      await tester.tap(find.text('Yes, taken'));
-      await tester.pumpAndSettle();
-      expect(logs.logFor(now, m)!.taken, [
-        'telma-40',
-        'glycomet-500',
-        'pan-40',
-      ]);
-    });
-
     testWidgets('the dose as pictures: form, tablets, food', (tester) async {
-      await pushAlarm(tester, alarm([telma, pan]));
-      expect(find.byType(FormPictogram), findsNWidgets(2));
-      final forms = tester
-          .widgetList<FormPictogram>(find.byType(FormPictogram))
-          .map((f) => f.form);
-      expect(forms, [MedicineForm.tablet, MedicineForm.capsule]);
-      expect(find.byType(DoseDots), findsNWidgets(2));
-      expect(find.byType(FoodPictogram), findsNWidgets(2));
-      expect(find.text('after food'), findsOneWidget);
+      await pushAlarm(tester, alarm([pan]));
+      final form = tester.widget<FormPictogram>(find.byType(FormPictogram));
+      expect(form.form, MedicineForm.capsule);
+      expect(find.byType(DoseDots), findsOneWidget);
       expect(find.text('before food'), findsOneWidget);
       expect(find.byIcon(slotIcon(m)), findsOneWidget);
     });
 
-    testWidgets('a photo replaces the form pictogram when there is one', (
+    testWidgets('strip photos, front and back, replace the pictogram', (
       tester,
     ) async {
+      final withStrips = telma.copyWith(
+        stripFront: 'front.jpg',
+        stripBack: 'back.jpg',
+      );
       await pushAlarm(
         tester,
-        alarm(
-          [telma, pan],
-          photoOf: (med) => med.id == 'telma-40'
-              ? const ColoredBox(key: Key('strip'), color: Colors.teal)
-              : null,
-        ),
+        alarm([
+          withStrips,
+        ], photoOf: (path) => ColoredBox(key: Key(path), color: Colors.teal)),
       );
-      expect(find.byKey(const Key('strip')), findsOneWidget);
-      expect(find.byType(FormPictogram), findsOneWidget, reason: 'PAN only');
+      expect(find.byKey(const Key('front.jpg')), findsOneWidget);
+      expect(find.byKey(const Key('back.jpg')), findsOneWidget);
+      expect(find.text('Front'), findsOneWidget);
+      expect(find.text('Back'), findsOneWidget);
+      expect(find.byType(FormPictogram), findsNothing);
     });
 
     testWidgets('read aloud: the slot, each dose, the question', (
@@ -255,7 +319,6 @@ void main() {
       expect(engine.spoken, [
         'Morning. Time for your medicine. '
             'TELMA 40, one tablet, after food. '
-            'GLYCOMET 500, half a tablet, after food. '
             'Did you take it? Press the green button if you have taken it.',
       ]);
       await tester.pumpWidget(const SizedBox());
@@ -298,7 +361,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, isTrue);
       expect(find.text('TELMA 40'), findsOneWidget);
-      expect(find.text('GLYCOMET 500'), findsOneWidget);
+      expect(find.text('Medicine 1 of 2'), findsOneWidget);
     });
 
     testWidgets('a slot already taken does not ask again', (tester) async {
@@ -317,7 +380,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(opened, isFalse);
-      expect(find.text('Yes, taken'), findsNothing);
+      expect(find.text('Taken all'), findsNothing);
     });
 
     testWidgets('the demo, on an empty schedule, shows the demo medicine', (
@@ -336,6 +399,33 @@ void main() {
       expect(opened, isTrue);
       expect(find.text(DoseAlarm.demoMedicine.name), findsOneWidget);
       expect(find.text('Demo — nothing on this screen is saved'), findsOne);
+    });
+  });
+
+  group('opening the app with a dose left at Not now', () {
+    bool none(DateTime _, DoseSlot _) => false;
+
+    test('a slot that has rung and is not taken is asked again', () {
+      final p = DoseAlarm.openNow(medicines: [telma], now: now, taken: none);
+      expect(p?.slot, m);
+    });
+
+    test('nothing before it is due, after the caretaker is told, or taken', () {
+      final due = DoseClock.dueAt(now, m);
+      for (final at in [
+        due.subtract(const Duration(minutes: 1)),
+        DoseClock.missedAt(now, m),
+      ]) {
+        expect(
+          DoseAlarm.openNow(medicines: [telma], now: at, taken: none),
+          isNull,
+          reason: '$at',
+        );
+      }
+      expect(
+        DoseAlarm.openNow(medicines: [telma], now: now, taken: (_, _) => true),
+        isNull,
+      );
     });
   });
 

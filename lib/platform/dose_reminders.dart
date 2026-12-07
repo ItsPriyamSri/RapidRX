@@ -31,8 +31,8 @@ abstract class DoseReminders {
   /// alarm for a medicine stopped last week is worse than a missing one.
   Future<ReminderStatus> sync(List<PlannedReminder> plan);
 
-  /// Cancel both alarms for [slot] — the moment a dose is confirmed, so the
-  /// +30 nudge never fires for a dose already taken.
+  /// Cancel every alarm for [slot] — the moment it is fully taken, so no
+  /// nudge fires for a dose already taken.
   Future<void> cancelSlot(DoseSlot slot);
 
   /// The alarm that started the app from cold, if one did.

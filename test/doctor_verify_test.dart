@@ -1,17 +1,13 @@
-import 'package:cross_file/cross_file.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rapidrx/core/l10n/app_language.dart';
 import 'package:rapidrx/domain/mention.dart';
 import 'package:rapidrx/domain/merge_engine.dart';
-import 'package:rapidrx/domain/sig.dart';
 import 'package:rapidrx/features/caregiver/caregiver_home.dart';
 import 'package:rapidrx/features/doses/dose_log_store.dart';
 import 'package:rapidrx/features/visit/visit.dart';
 import 'package:rapidrx/features/wizard/wizard_controller.dart';
 import 'package:rapidrx/features/wizard/wizard_models.dart';
 import 'package:rapidrx/features/wizard/wizard_screen.dart';
-import 'package:rapidrx/platform/gallery_scanner.dart';
 
 import 'support/golden_harness.dart';
 import 'support/wizard_fakes.dart';
@@ -20,28 +16,26 @@ const speech =
     'Telma 40 subah khane ke baad, BP ke liye. Shelcal raat ko. '
     'Come back after ten days for review.';
 
+/// The doctor or the pharmacist checks each card after Next, point by point.
 void main() {
   Future<VisitWizardController> atVerification() async {
     final c = await wizard();
     c.setWords(SourceKind.doctor, speech);
+    c.refreshTakeaways(SourceKind.doctor);
+    c.setWords(SourceKind.chemist, speech);
+    c.refreshTakeaways(SourceKind.chemist);
     await c.next();
+    expect(c.step, WizardStep.verify);
     return c;
   }
 
-  Future<void> toMedicines(VisitWizardController c) async {
-    await c.next(); // photos
-    await c.addPhotos([XFile('bill.jpg')]);
-    await c.addPhotos([XFile('rx.jpg')]);
-    while (c.step != WizardStep.processing) {
-      await c.next();
-    }
-  }
+  MergedMedicine card(VisitWizardController c, String name) =>
+      c.rows.firstWhere((r) => r.name.startsWith(name));
 
-  void confirmAll(VisitWizardController c, int i) {
-    final row = c.takeaways(SourceKind.doctor)[i];
+  void confirmAll(VisitWizardController c, MergedMedicine m) {
     for (final p in CheckPoint.values) {
-      if (row.checks[p] == CheckState.unchecked) {
-        c.setCheck(SourceKind.doctor, i, p, CheckState.confirmed);
+      if (c.decisionOf(m).checks[p] == CheckState.unchecked) {
+        c.setCheck(m, p, CheckState.confirmed);
       }
     }
   }
@@ -49,77 +43,43 @@ void main() {
   test('me is the default; the choice is remembered on the visit', () async {
     final c = await atVerification();
     expect(c.verifier, Verifier.me);
-    c.setVerifier(Verifier.doctor);
-    expect(c.visit.verifiedBy, Verifier.doctor);
-    expect(c.repository.loadDraft()!.verifiedBy, Verifier.doctor);
+    c.setVerifier(Verifier.pharmacist);
+    expect(c.visit.verifiedBy, Verifier.pharmacist);
+    expect(c.repository.loadDraft()!.verifiedBy, Verifier.pharmacist);
   });
 
   test('what was not heard starts as "not provided" — never a guess', () async {
     final c = await atVerification();
-    final shelcal = c.takeaways(SourceKind.doctor)[1];
-    expect(shelcal.checks[CheckPoint.food], CheckState.notProvided);
-    expect(shelcal.checks[CheckPoint.duration], CheckState.notProvided);
-    expect(shelcal.checks[CheckPoint.timing], CheckState.unchecked);
-    expect(shelcal.checks[CheckPoint.name], CheckState.unchecked);
+    final shelcal = c.decisionOf(card(c, 'SHELCAL')).checks;
+    expect(shelcal[CheckPoint.food], CheckState.notProvided);
+    expect(shelcal[CheckPoint.duration], CheckState.notProvided);
+    expect(shelcal[CheckPoint.timing], CheckState.unchecked);
+    expect(shelcal[CheckPoint.name], CheckState.unchecked);
   });
 
-  test('an unverified row is left out, exactly like an unticked one', () async {
-    final c = await atVerification();
-    c.setVerifier(Verifier.doctor);
-    confirmAll(c, 0); // Telma only
-    await toMedicines(c);
-    final doctorRows = c.rows.where(
-      (r) => r.sources.contains(SourceKind.doctor),
-    );
-    expect(doctorRows.map((r) => r.name), ['TELMA 40']);
-  });
-
-  test('a point marked "not provided" reaches the merge as missing', () async {
-    final c = await atVerification();
-    c.setVerifier(Verifier.doctor);
-    confirmAll(c, 0);
-    c.setCheck(SourceKind.doctor, 0, CheckPoint.timing, CheckState.notProvided);
-    final line = VisitWizardController.doctorLine(
-      c.takeaways(SourceKind.doctor)[0],
-    );
-    expect(line, isNot(contains('morning')));
-    expect(line, contains('after food'));
-    expect(line, contains('BP ke liye'));
-  });
-
-  test('a fully verified row carries every confirmed point', () async {
-    final c = await atVerification();
-    c.setVerifier(Verifier.doctor);
-    confirmAll(c, 0);
-    expect(c.takeaways(SourceKind.doctor)[0].doctorVerified, isTrue);
-    await toMedicines(c);
-    final telma = c.rows.firstWhere((r) => r.name == 'TELMA 40');
-    final doctor = telma.evidence.firstWhere(
-      (m) => m.source == SourceKind.doctor,
-    );
-    expect(doctor.sig.slots, [DoseSlot.morning]);
-    expect(doctor.sig.food, FoodTiming.after);
-    expect(telma.purpose, 'BP');
-    // The prescription says 1-0-1; the doctor confirmed the morning only.
-    // Verification does not quietly win: the card goes red for a person.
-    expect(telma.verdict, Verdict.red);
-    expect(telma.conflicts.first.field, ConflictField.timing);
-  });
-
-  test('a skipped step is recorded as not provided', () async {
-    final c = await wizard();
-    await c.skip();
-    expect(
-      c.visit.notProvided,
-      containsAll(['doctorWords', 'doctorTakeaways']),
-    );
-  });
+  test(
+    'with a checklist, a card is confirmed only once every point is answered',
+    () async {
+      final c = await atVerification();
+      final telma = card(c, 'TELMA');
+      expect(c.canConfirm(telma), isTrue, reason: 'me: a tick is enough');
+      c.setVerifier(Verifier.doctor);
+      expect(c.canConfirm(telma), isFalse);
+      confirmAll(c, telma);
+      expect(c.canConfirm(telma), isTrue);
+      c.setCheck(telma, CheckPoint.name, CheckState.notProvided);
+      expect(
+        c.canConfirm(telma),
+        isFalse,
+        reason: 'the name must be confirmed',
+      );
+    },
+  );
 
   test('the caretaker note and its priority reach the record', () async {
     final c = await atVerification();
     c.setCaretakerNote('Sugar was high today, watch the evening dose');
     c.setNotePriority(NotePriority.high);
-    await toMedicines(c);
     for (final r in c.rows) {
       if (c.canConfirm(r)) {
         c.confirm(r);
@@ -135,54 +95,6 @@ void main() {
   });
 
   group('screens', () {
-    Future<void> shoot(
-      WidgetTester tester,
-      VisitWizardController c,
-      String name, {
-      AppLanguage language = AppLanguage.en,
-    }) async {
-      usePhoneSurface(tester, size: const Size(412, 1900));
-      await tester.pumpWidget(
-        themed(
-          WizardScreen(
-            controller: c,
-            consent: (_) async => true,
-            scanner: FakeScanner(const ScanOutcome.unsupported()),
-            photos: FakePhotos(const []),
-          ),
-          language: language,
-        ),
-      );
-      await tester.pump();
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/$name.png'),
-      );
-      await tester.pumpWidget(const SizedBox());
-    }
-
-    Future<VisitWizardController> doctorMode() async {
-      final c = await atVerification();
-      c.setVerifier(Verifier.doctor);
-      confirmAll(c, 0);
-      c.setCaretakerNote('Sugar was high today');
-      c.setNotePriority(NotePriority.high);
-      return c;
-    }
-
-    testWidgets('doctor mode · en', (t) async {
-      await shoot(t, await doctorMode(), 'wizard_12_doctor_verify_en');
-    });
-
-    testWidgets('doctor mode · hi', (t) async {
-      await shoot(
-        t,
-        await doctorMode(),
-        'wizard_13_doctor_verify_hi',
-        language: AppLanguage.hi,
-      );
-    });
-
     testWidgets('tapping Not provided marks the point', (tester) async {
       final c = await atVerification();
       c.setVerifier(Verifier.doctor);
@@ -192,17 +104,16 @@ void main() {
           WizardScreen(
             controller: c,
             consent: (_) async => true,
-            scanner: FakeScanner(const ScanOutcome.unsupported()),
             photos: FakePhotos(const []),
           ),
         ),
       );
       await tester.pump();
-      // The first "Not provided" belongs to Telma's name point.
+      // The first "Not provided" belongs to the first card's name point.
       await tester.tap(find.text('Not provided').first);
       await tester.pump();
       expect(
-        c.takeaways(SourceKind.doctor)[0].checks[CheckPoint.name],
+        c.decisionOf(c.rows.first).checks[CheckPoint.name],
         CheckState.notProvided,
       );
       await tester.pumpWidget(const SizedBox());

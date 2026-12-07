@@ -1,12 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/strings_caretaker.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/onboarding_scaffold.dart';
 import '../wizard/wizard_widgets.dart';
@@ -78,7 +77,9 @@ class _CaretakerQrScreenState extends State<CaretakerQrScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(AppTheme.radius),
               border: Border.all(
-                color: expired ? AppColors.red : AppColors.hairline,
+                color: expired
+                    ? context.colors.error
+                    : context.colors.outlineVariant,
                 width: 2,
               ),
             ),
@@ -97,12 +98,12 @@ class _CaretakerQrScreenState extends State<CaretakerQrScreen> {
         const SizedBox(height: 14),
         if (expired) ...[
           ToneCard(
-            fill: AppColors.redSoft,
-            border: AppColors.red,
+            fill: context.colors.errorContainer,
+            border: context.colors.error,
             padding: const EdgeInsets.all(14),
             child: Text(
               s.pairingExpired,
-              style: const TextStyle(fontSize: 20, color: AppColors.red),
+              style: TextStyle(fontSize: 20, color: context.colors.error),
             ),
           ),
           const SizedBox(height: 12),
@@ -121,13 +122,16 @@ class _CaretakerQrScreenState extends State<CaretakerQrScreen> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: context.colors.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.hairline),
+            border: Border.all(color: context.colors.outlineVariant),
           ),
           child: SelectableText(
             code,
-            style: const TextStyle(fontSize: 15, color: AppColors.muted),
+            style: TextStyle(
+              fontSize: 15,
+              color: context.colors.onSurfaceVariant,
+            ),
           ),
         ),
         Align(

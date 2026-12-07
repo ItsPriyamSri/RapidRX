@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n.dart';
 import '../../core/plain_language.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/voice/voice_guide.dart';
 import '../../domain/mention.dart';
 import '../../domain/merge_engine.dart';
@@ -57,33 +57,47 @@ class MedicineCard extends StatelessWidget {
   /// Instead of "Left out", when an answer folded this row into another.
   final String? outLabel;
 
-  (Color, Color, Color) get _tone => switch (verdict ?? medicine.verdict) {
-    Verdict.green => (AppColors.greenSoft, AppColors.green, AppColors.green),
-    Verdict.amber => (AppColors.warnSoft, AppColors.warn, AppColors.warn),
-    Verdict.red => (AppColors.redSoft, AppColors.red, AppColors.red),
-  };
+  (Color, Color, Color) _tone(BuildContext context) =>
+      switch (verdict ?? medicine.verdict) {
+        Verdict.green => (
+          context.brand.successContainer,
+          context.brand.success,
+          context.brand.success,
+        ),
+        Verdict.amber => (
+          context.brand.warningContainer,
+          context.brand.warning,
+          context.brand.warning,
+        ),
+        Verdict.red => (
+          context.colors.errorContainer,
+          context.colors.error,
+          context.colors.error,
+        ),
+      };
 
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    final (fill, border, accent) = _tone;
+    final (fill, border, accent) = _tone(context);
     final name =
         decision.editedName ??
         decision.identity?.name ??
         PlainLanguage.displayName(medicine);
 
+    final scheme = Theme.of(context).colorScheme;
     if (decision.leftOut) {
       return ToneCard(
-        fill: AppColors.paper,
-        border: AppColors.hairline,
+        fill: scheme.surface,
+        border: scheme.outlineVariant,
         child: Row(
           children: [
             Expanded(
               child: Text(
                 outLabel ?? '$name — ${s.leftOut}',
                 style: text.titleMedium?.copyWith(
-                  color: AppColors.muted,
+                  color: context.colors.onSurfaceVariant,
                   decoration: TextDecoration.lineThrough,
                 ),
               ),
@@ -95,9 +109,11 @@ class MedicineCard extends StatelessWidget {
     }
 
     final plain = PlainLanguage.describe(finalSig, s);
+    final red = (verdict ?? medicine.verdict) == Verdict.red;
     return ToneCard(
-      fill: fill,
-      border: border,
+      // A conflict tints the whole card; otherwise the chip carries status.
+      fill: red ? context.colors.errorContainer : scheme.surfaceContainerLowest,
+      border: red ? border : scheme.outlineVariant,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -116,28 +132,37 @@ class MedicineCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              Icon(
-                (verdict ?? medicine.verdict) == Verdict.green
-                    ? Icons.verified_outlined
-                    : Icons.info_outline,
-                size: 18,
-                color: accent,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  status ?? PlainLanguage.status(medicine, s),
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: accent,
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: border.withValues(alpha: .5)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  (verdict ?? medicine.verdict) == Verdict.green
+                      ? Icons.verified_outlined
+                      : Icons.info_outline,
+                  size: 18,
+                  color: accent,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    status ?? PlainLanguage.status(medicine, s),
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: accent,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           for (final m in medicine.evidence) _EvidenceRow(mention: m),
@@ -151,7 +176,9 @@ class MedicineCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   plain,
-                  style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               IconButton(
@@ -171,8 +198,8 @@ class MedicineCard extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(56),
                     backgroundColor: decision.confirmed
-                        ? accent
-                        : AppColors.ink,
+                        ? context.brand.success
+                        : scheme.primary,
                   ),
                   icon: Icon(
                     decision.confirmed
@@ -186,8 +213,8 @@ class MedicineCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 flex: 2,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(56),
                   ),
                   icon: const Icon(Icons.edit_outlined),
@@ -220,10 +247,10 @@ class _EvidenceRow extends StatelessWidget {
             width: 78,
             child: Text(
               '${PlainLanguage.sourceLabel(mention.source, s)}:',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
-                color: AppColors.muted,
+                color: context.colors.onSurfaceVariant,
               ),
             ),
           ),
@@ -237,7 +264,9 @@ class _EvidenceRow extends StatelessWidget {
           Icon(
             mention.readOnline ? Icons.cloud_outlined : Icons.check_rounded,
             size: 18,
-            color: mention.readOnline ? AppColors.muted : AppColors.green,
+            color: mention.readOnline
+                ? context.colors.onSurfaceVariant
+                : context.brand.success,
           ),
         ],
       ),

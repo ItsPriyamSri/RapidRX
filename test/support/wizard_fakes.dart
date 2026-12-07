@@ -1,11 +1,13 @@
+import 'dart:io';
+
 import 'package:cross_file/cross_file.dart';
+import 'package:rapidrx/domain/medicine_db.dart';
 import 'package:rapidrx/features/medicines/medicine_store.dart';
 import 'package:rapidrx/features/visit/capture_tools.dart';
 import 'package:rapidrx/features/visit/media_store.dart';
 import 'package:rapidrx/features/visit/visit.dart';
 import 'package:rapidrx/features/visit/visit_repository.dart';
 import 'package:rapidrx/features/wizard/wizard_controller.dart';
-import 'package:rapidrx/platform/gallery_scanner.dart';
 import 'package:rapidrx/platform/text_recogniser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,18 +59,6 @@ class FakePhotos extends PhotoCapture {
   Future<List<XFile>> galleryMany() async => [for (final p in next) XFile(p)];
 }
 
-class FakeScanner implements GalleryScanner {
-  FakeScanner(this.outcome);
-
-  final ScanOutcome outcome;
-
-  @override
-  Future<ScanOutcome> recent({
-    Duration within = const Duration(days: 7),
-    int limit = 12,
-  }) async => outcome;
-}
-
 const billText = '''
 SHREE GANESH MEDICAL STORE  GSTIN 09ABCDE1234F1Z5
 1 TELMA 40 TAB          30 NOS   255.00
@@ -85,9 +75,20 @@ const holidayText = 'beach 2024  Goa trip';
 
 final today = DateTime(2026, 9, 26, 9, 30);
 
+const scrawlText = '''
+Dr. A. K. Verma  MBBS
+Rx
+~ 1-0-1  ll  x 5''';
+
+/// The real bundled list, read from the repo.
+final medicineDb = MedicineDb.fromJson(
+  File('assets/medicines/medicines.json').readAsStringSync(),
+);
+
 Future<VisitWizardController> wizard({
   Map<String, String>? ocr,
   bool ocrSupported = true,
+  bool withDb = false,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final repo = await VisitRepository.load();
@@ -98,9 +99,16 @@ Future<VisitWizardController> wizard({
     store: store,
     media: FakeMedia(),
     recogniser: FakeRecogniser(
-      ocr ?? {'bill.jpg': billText, 'rx.jpg': rxText, 'beach.jpg': holidayText},
+      ocr ??
+          {
+            'bill.jpg': billText,
+            'rx.jpg': rxText,
+            'beach.jpg': holidayText,
+            'scrawl.jpg': scrawlText,
+          },
       supported: ocrSupported,
     ),
     clock: () => today,
+    db: withDb ? medicineDb : null,
   );
 }

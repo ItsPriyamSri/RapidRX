@@ -94,6 +94,24 @@ abstract final class DoseAlarm {
     required bool alreadyTaken,
   }) => payload.demo || (due.isNotEmpty && !alreadyTaken);
 
+  /// The slot to walk through when the app is opened without an alarm: one
+  /// that has rung (due, not yet past the caretaker alert) and is not fully
+  /// taken. "Not now" closes the app; opening it again picks up here.
+  static AlarmPayload? openNow({
+    required Iterable<ScheduledMedicine> medicines,
+    required DateTime now,
+    required bool Function(DateTime date, DoseSlot slot) taken,
+  }) {
+    final due = ScheduleEngine.dueOn(medicines, now);
+    for (final slot in DoseSlot.values) {
+      if ((due[slot] ?? const []).isEmpty || taken(now, slot)) continue;
+      if (now.isBefore(DoseClock.dueAt(now, slot))) continue;
+      if (!now.isBefore(DoseClock.missedAt(now, slot))) continue;
+      return AlarmPayload(slot: slot, date: now);
+    }
+    return null;
+  }
+
   /// The slot the demo button rings for: today's slot nearest to [now] that
   /// has something due, preferring one not yet taken. With nothing due today,
   /// simply the slot nearest to [now] — [demoMedicines] then shows the demo

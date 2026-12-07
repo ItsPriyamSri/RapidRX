@@ -1,16 +1,20 @@
 import '../../domain/mention.dart';
 import '../../domain/sig.dart';
-import '../visit/visit.dart';
 
-enum WizardStep {
-  doctorWords,
-  doctorTakeaways,
-  photos,
-  pharmacyWords,
-  chemistTakeaways,
-  processing,
-  medicines,
-  placement,
+enum WizardStep { hub, verify, placement }
+
+/// The four inputs on the hub. Any two are enough.
+enum InputKind { prescription, doctor, bill, pharmacist }
+
+enum InputState { empty, done, skippedHandwritten }
+
+/// Why a photo was turned away on the prescription or bill tile.
+enum PhotoRejection {
+  handwritten,
+  notMedical,
+  wrongKind,
+  noMedicines,
+  cannotRead,
 }
 
 /// The points a doctor confirms for one medicine, in seconds.
@@ -28,24 +32,7 @@ class Takeaway {
     required this.clear,
     this.isNote = false,
     this.purpose,
-  }) : checks = {
-         CheckPoint.name: CheckState.unchecked,
-         // The amount is always asked: the default of one tablet is the
-         // parser's, not the doctor's.
-         CheckPoint.dose: CheckState.unchecked,
-         CheckPoint.timing: sig.hasTiming
-             ? CheckState.unchecked
-             : CheckState.notProvided,
-         CheckPoint.food: sig.food != FoodTiming.unspecified
-             ? CheckState.unchecked
-             : CheckState.notProvided,
-         CheckPoint.duration: sig.durationDays != null || sig.everyNDays != null
-             ? CheckState.unchecked
-             : CheckState.notProvided,
-         CheckPoint.purpose: purpose != null
-             ? CheckState.unchecked
-             : CheckState.notProvided,
-       };
+  });
 
   factory Takeaway.note(String text) => Takeaway(
     name: text,
@@ -77,51 +64,31 @@ class Takeaway {
 
   /// Quoted from the doctor, never inferred.
   String? purpose;
-
-  /// Doctor mode: one answer per point. A point with nothing extracted
-  /// starts as "not provided" — that is what was heard, not a guess.
-  final Map<CheckPoint, CheckState> checks;
-
-  /// Every point answered, and the medicine itself confirmed. Anything less
-  /// is an unverified row, and is treated exactly like an unticked one.
-  bool get doctorVerified =>
-      checks[CheckPoint.name] == CheckState.confirmed &&
-      checks.values.every((c) => c != CheckState.unchecked);
-
-  bool get anyUnchecked => checks.values.contains(CheckState.unchecked);
-}
-
-/// A photo in the photo step, before it becomes part of the visit.
-class PhotoCandidate {
-  PhotoCandidate({
-    required this.path,
-    required this.label,
-    this.selected = true,
-    this.ocrText,
-    this.evidence = const [],
-    this.reason,
-  });
-
-  final String path;
-  PhotoLabel label;
-
-  /// Only ticked photos enter the visit, and only when the step is left.
-  bool selected;
-
-  /// Read once, and reused by extraction.
-  String? ocrText;
-  bool reading = false;
-  bool unreadable = false;
-
-  /// The words that decided the label — shown, so the label can be checked.
-  List<String> evidence;
-
-  /// Why it was turned away, when it was.
-  String? reason;
 }
 
 /// What a person decided about one medicine card.
 class MedicineDecision {
+  /// A point with nothing extracted starts as "not provided" — that is what
+  /// was heard or read, not a guess. The amount is always asked: one tablet
+  /// is the parser's default, not anyone's instruction.
+  MedicineDecision({Sig sig = Sig.empty, String? purpose})
+    : checks = {
+        CheckPoint.name: CheckState.unchecked,
+        CheckPoint.dose: CheckState.unchecked,
+        CheckPoint.timing: sig.hasTiming
+            ? CheckState.unchecked
+            : CheckState.notProvided,
+        CheckPoint.food: sig.food != FoodTiming.unspecified
+            ? CheckState.unchecked
+            : CheckState.notProvided,
+        CheckPoint.duration: sig.durationDays != null || sig.everyNDays != null
+            ? CheckState.unchecked
+            : CheckState.notProvided,
+        CheckPoint.purpose: purpose != null
+            ? CheckState.unchecked
+            : CheckState.notProvided,
+      };
+
   bool confirmed = false;
   bool leftOut = false;
 
@@ -148,6 +115,21 @@ class MedicineDecision {
   /// A person's own fix, which beats every source.
   String? editedName;
   Sig? editedSig;
+
+  /// The doctor's or pharmacist's answer per point, when they verify.
+  final Map<CheckPoint, CheckState> checks;
+
+  /// Every point answered — confirmed or "not provided" — and the name itself
+  /// confirmed.
+  bool get checklistDone =>
+      checks[CheckPoint.name] == CheckState.confirmed &&
+      !checks.values.contains(CheckState.unchecked);
+
+  /// The medicine-list entry a person picked for this card.
+  String? refId;
+
+  /// A person said: this is right, though it is not in the list.
+  bool keepAsWritten = false;
 
   bool get decided => confirmed || leftOut;
 }

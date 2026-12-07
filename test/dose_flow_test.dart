@@ -34,10 +34,19 @@ void main() {
   });
 
   group('DoseClock', () {
-    test('nominal times', () {
+    test('the patient\'s own times', () {
       expect(DoseClock.dueAt(day, m), at(8));
       expect(DoseClock.dueAt(day, n), at(21));
-      expect(DoseClock.missedAt(day, m), at(9));
+      expect(DoseClock.missedAt(day, m), at(9, 15));
+    });
+
+    test('times round-trip through prefs; junk keeps the defaults', () {
+      final t = DoseClock.decode('morning=7:30,night=22:05,evening=99:00,x');
+      expect(t[m], (7, 30));
+      expect(t[n], (22, 5));
+      expect(t[DoseSlot.evening], DoseClock.defaults[DoseSlot.evening]);
+      expect(DoseClock.decode(DoseClock.encode(t)), t);
+      expect(DoseClock.decode(null), DoseClock.defaults);
     });
   });
 
@@ -50,8 +59,32 @@ void main() {
       expect(logs.statusOf(at(8, 40), day, m), DoseStatus.dueNow);
     });
 
-    test('an hour late is missed', () {
-      expect(logs.statusOf(at(9, 1), day, m), DoseStatus.missed);
+    test('an hour late is still due: the third alarm is ringing', () {
+      expect(logs.statusOf(at(9, 1), day, m), DoseStatus.dueNow);
+    });
+
+    test('seventy-five minutes late is missed', () {
+      expect(logs.statusOf(at(9, 16), day, m), DoseStatus.missed);
+    });
+
+    test('one medicine of two is not the slot taken', () async {
+      await logs.logOne(
+        date: day,
+        slot: m,
+        medicineId: 'telma',
+        dueIds: ['telma', 'glycomet'],
+        at: at(8, 5),
+      );
+      expect(logs.isTaken(day, m), isFalse);
+      expect(logs.takenIds(day, m), {'telma'});
+      await logs.logOne(
+        date: day,
+        slot: m,
+        medicineId: 'glycomet',
+        dueIds: ['telma', 'glycomet'],
+        at: at(8, 6),
+      );
+      expect(logs.isTaken(day, m), isTrue);
     });
 
     test('the bug that hid every missed dose: a timestamped date', () {

@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:cross_file/cross_file.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../ai/ai_config.dart';
 import '../../domain/content_gate.dart';
+import '../../domain/medicine_db.dart';
 import '../../domain/mention.dart';
 import '../../domain/mention_extractor.dart';
 import '../../domain/merge_engine.dart';
@@ -16,16 +16,19 @@ import '../../domain/sig.dart';
 import '../../domain/sig_parser.dart';
 import '../../platform/text_recogniser.dart';
 import '../medicines/medicine_store.dart';
-import '../sync/sync_queue.dart';
 import '../sync/sync_service.dart';
 import '../visit/media_store.dart';
 import '../visit/visit.dart';
 import '../visit/visit_repository.dart';
 import 'wizard_models.dart';
 
-/// Everything the eight-step "new prescription" wizard knows and decides,
-/// with no widgets in it — so every step can be driven by a test, and the
-/// goldens show what the real controller produced rather than a mock-up.
+/// Everything "new prescription" knows and decides, with no widgets in it —
+/// so every screen can be driven by a test.
+///
+/// Three steps: the **hub** (four inputs, any order, any two), **verify**
+/// (every medicine checked by the doctor, the pharmacist or the patient, and
+/// every name matched against the medicine list) and **placement** (the
+/// patient's times, then approve).
 class VisitWizardController extends ChangeNotifier {
   VisitWizardController({
     required this.visit,
@@ -35,9 +38,8 @@ class VisitWizardController extends ChangeNotifier {
     TextRecogniser? recogniser,
     DateTime Function()? clock,
     this.sync,
-    bool? readOnlineLater,
-  }) : _clock = clock ?? DateTime.now,
-       _readOnlineLater = readOnlineLater ?? AiConfig.hasGeminiKey {
+    this.db,
+  }) : _clock = clock ?? DateTime.now {
     _media = media;
     _recogniser = recogniser;
   }
@@ -53,62 +55,30 @@ class VisitWizardController extends ChangeNotifier {
   TextRecogniser? _recogniser;
   TextRecogniser get recogniser => _recogniser ??= TextRecogniser();
 
-  WizardStep _step = WizardStep.doctorWords;
+  WizardStep _step = WizardStep.hub;
   WizardStep get step => _step;
   int get stepNumber => _step.index + 1;
   static int get stepCount => WizardStep.values.length;
+
+  /// The bundled medicine list. Null only in tests that do not care.
+  final MedicineDb? db;
 
   // ── Navigation ──────────────────────────────────────────────────────────
 
   bool get canGoBack => _step.index > 0;
 
-  /// Why Next is locked, or null when it is not.
   bool get canGoNext => switch (_step) {
-    WizardStep.photos => photosReady,
-    WizardStep.processing => analysis != null && !_analysing,
-    WizardStep.medicines => allDecided && keptRows.isNotEmpty,
+    WizardStep.hub => inputsDone >= 2 && !_analysing,
+    WizardStep.verify => allDecided && keptRows.isNotEmpty,
     WizardStep.placement => placements.isNotEmpty,
-    _ => true,
-  };
-
-  /// Honest only where the step really is optional.
-  bool get canSkip => switch (_step) {
-    WizardStep.doctorWords || WizardStep.pharmacyWords => true,
-    WizardStep.doctorTakeaways || WizardStep.chemistTakeaways => true,
-    _ => false,
   };
 
   Future<void> next() async {
     if (!canGoNext || _step == WizardStep.placement) return;
-    await _leave(_step);
+    await repository.save(visit);
+    if (_step == WizardStep.hub) await runAnalysis();
+    if (_step == WizardStep.verify) _placeMedicines();
     _step = WizardStep.values[_step.index + 1];
-    await _enter(_step);
-    notifyListeners();
-  }
-
-  Future<void> skip() async {
-    if (!canSkip) return;
-    // A skipped step is recorded as "not provided": never blank, never
-    // guessed.
-    if (!visit.notProvided.contains(_step.name)) {
-      visit.notProvided.add(_step.name);
-    }
-    if (_step == WizardStep.doctorWords) {
-      visit.notProvided.add(WizardStep.doctorTakeaways.name);
-    } else if (_step == WizardStep.pharmacyWords) {
-      visit.notProvided.add(WizardStep.chemistTakeaways.name);
-    }
-    // Skipping the words skips their checkpoint as well.
-    if (_step == WizardStep.doctorWords) {
-      _step = WizardStep.photos;
-    } else if (_step == WizardStep.pharmacyWords) {
-      _step = WizardStep.processing;
-      await _enter(_step);
-    } else {
-      await _leave(_step);
-      _step = WizardStep.values[_step.index + 1];
-      await _enter(_step);
-    }
     notifyListeners();
   }
 
@@ -118,23 +88,93 @@ class VisitWizardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _enter(WizardStep s) async {
-    switch (s) {
-      case WizardStep.doctorTakeaways:
-        _refreshTakeaways(SourceKind.doctor);
-      case WizardStep.chemistTakeaways:
-        _refreshTakeaways(SourceKind.chemist);
-      case WizardStep.processing:
-        await runAnalysis();
-      case WizardStep.placement:
-        _placeMedicines();
-      default:
-    }
+  // ── The hub: four inputs, any order ─────────────────────────────────────
+
+  /// Recorded on the visit when the person says the prescription is
+  /// handwritten: it is not read, and it does not count as an input.
+  static const handwritten = 'handwrittenPrescription';
+
+  InputState stateOf(InputKind k) => switch (k) {
+    InputKind.prescription =>
+      visit.hasPrescription
+          ? InputState.done
+          : visit.notProvided.contains(handwritten)
+          ? InputState.skippedHandwritten
+          : InputState.empty,
+    InputKind.bill => visit.hasBill ? InputState.done : InputState.empty,
+    InputKind.doctor =>
+      wordsOf(SourceKind.doctor).trim().isEmpty
+          ? InputState.empty
+          : InputState.done,
+    InputKind.pharmacist =>
+      wordsOf(SourceKind.chemist).trim().isEmpty
+          ? InputState.empty
+          : InputState.done,
+  };
+
+  /// Any two unlock Next. Only the bill carries no timing, so every pair
+  /// includes one that does.
+  int get inputsDone =>
+      InputKind.values.where((k) => stateOf(k) == InputState.done).length;
+
+  /// How many medicines an input found — the tile's one-line summary.
+  int foundBy(InputKind k) => switch (k) {
+    InputKind.prescription => _foundIn(PhotoLabel.prescription),
+    InputKind.bill => _foundIn(PhotoLabel.bill),
+    InputKind.doctor => _heardCount(SourceKind.doctor),
+    InputKind.pharmacist => _heardCount(SourceKind.chemist),
+  };
+
+  int _foundIn(PhotoLabel l) => [
+    for (final p in visit.photosOf(l))
+      ...MentionExtractor.extract(p.ocrText ?? '', _sourceOf(l)!),
+  ].length;
+
+  int _heardCount(SourceKind who) {
+    refreshTakeaways(who);
+    return takeaways(who).where((t) => !t.isNote && t.ticked).length;
   }
 
-  Future<void> _leave(WizardStep s) async {
-    if (s == WizardStep.photos) await commitPhotos();
+  Future<void> markHandwritten() async {
+    visit.photos.removeWhere((p) => p.label == PhotoLabel.prescription);
+    if (!visit.notProvided.contains(handwritten)) {
+      visit.notProvided.add(handwritten);
+    }
     await repository.save(visit);
+    notifyListeners();
+  }
+
+  int ocrReads = 0;
+
+  /// Read one photo for the prescription or bill tile. Returns why it was
+  /// turned away, or null when it was kept (replacing any earlier one).
+  Future<PhotoRejection?> addInputPhoto(XFile file, PhotoLabel label) async {
+    unawaited(_captured());
+    final result = await recogniser.read(file.path);
+    ocrReads++;
+    if (result.unsupported) return PhotoRejection.cannotRead;
+    final verdict = ContentGate.judgeText(result.text);
+    if (!verdict.medical) return PhotoRejection.notMedical;
+    if (label == PhotoLabel.prescription && verdict.kind == ContentKind.bill) {
+      return PhotoRejection.wrongKind;
+    }
+    final found = MentionExtractor.extract(result.text, _sourceOf(label)!);
+    if (found.isEmpty) {
+      // Printed text reads at over 99%; a prescription with no medicine we
+      // can read is, in practice, handwriting.
+      return label == PhotoLabel.prescription
+          ? PhotoRejection.handwritten
+          : PhotoRejection.noMedicines;
+    }
+    visit.photos.removeWhere((p) => p.label == label);
+    final kept = await media.keep(visit.id, file, name: label.name);
+    visit.photos.add(
+      VisitPhoto(path: kept, label: label, ocrText: result.text),
+    );
+    if (label == PhotoLabel.prescription) visit.notProvided.remove(handwritten);
+    await repository.save(visit);
+    notifyListeners();
+    return null;
   }
 
   // ── Steps 1 and 4: words ────────────────────────────────────────────────
@@ -144,9 +184,6 @@ class VisitWizardController extends ChangeNotifier {
   /// Saves the session when there is no signal, and syncs later. Optional:
   /// without it, everything still works on the phone.
   final SyncService? sync;
-
-  /// Queue the online handwriting read when there is no signal at approval.
-  final bool _readOnlineLater;
 
   /// True once a capture happened with no connection. The screen shows a
   /// banner; nothing is blocked.
@@ -209,8 +246,8 @@ class VisitWizardController extends ChangeNotifier {
   List<Takeaway> takeaways(SourceKind who) => _takeaways[who] ?? const [];
 
   /// Rebuilt only when the words changed, so a person's ticks and edits
-  /// survive going back a step and forward again.
-  void _refreshTakeaways(SourceKind who) {
+  /// survive leaving the page and coming back.
+  void refreshTakeaways(SourceKind who) {
     final words = wordsOf(who);
     if (_takeawaysFrom[who] == words && _takeaways.containsKey(who)) return;
     _takeawaysFrom[who] = words;
@@ -290,22 +327,19 @@ class VisitWizardController extends ChangeNotifier {
   String _validatedText(SourceKind who) {
     final rows = _takeaways[who];
     if (rows == null) return wordsOf(who);
-    if (who == SourceKind.doctor && verifier == Verifier.doctor) {
-      return [
-        for (final t in rows)
-          if (!t.isNote && t.doctorVerified) doctorLine(t),
-      ].join('\n');
-    }
     return [
       for (final t in rows)
         if (t.ticked && !t.isNote && t.sourceText.isNotEmpty) t.sourceText,
     ].join('\n');
   }
 
-  // ── Step 2: who verifies ────────────────────────────────────────────────
+  // ── Verify: who checks ──────────────────────────────────────────────────
 
-  /// Me until someone says the doctor is checking.
+  /// Me until someone says the doctor or the pharmacist is checking.
   Verifier get verifier => visit.verifiedBy ?? Verifier.me;
+
+  /// The doctor or the pharmacist runs a checklist on every card.
+  bool get checklist => verifier != Verifier.me;
 
   void setVerifier(Verifier v) {
     visit.verifiedBy = v;
@@ -313,46 +347,46 @@ class VisitWizardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setCheck(SourceKind who, int i, CheckPoint point, CheckState state) {
-    _takeaways[who]![i].checks[point] = state;
+  void setCheck(MergedMedicine m, CheckPoint point, CheckState state) {
+    decisionOf(m).checks[point] = state;
     notifyListeners();
   }
 
-  /// What a doctor-verified row tells the analysis: only the points they
-  /// confirmed. A point marked "not provided" is left out, so the merge sees
-  /// it as missing — an amber card, not a guess.
-  static String doctorLine(Takeaway t) {
-    bool ok(CheckPoint p) => t.checks[p] == CheckState.confirmed;
-    final sig = t.sig;
-    final parts = <String>[t.name];
-    if (ok(CheckPoint.timing)) {
-      if (sig.sos) {
-        parts.add('SOS');
-      } else if (sig.stat) {
-        parts.add('STAT');
-      } else {
-        parts.addAll(sig.slots.map((s) => s.name));
-      }
+  // ── Verify: the medicine list ───────────────────────────────────────────
+
+  /// Candidates from the medicine list for what this card is called now.
+  List<MedicineMatch> matchesFor(MergedMedicine m) =>
+      db?.lookup(finalName(m)) ?? const [];
+
+  /// The list entry this card is, if settled: picked, or an exact hit.
+  MedicineRef? refOf(MergedMedicine m) {
+    final d = decisionOf(m), db = this.db;
+    if (db == null || d.keepAsWritten) return null;
+    if (d.refId != null) {
+      return db.entries.where((e) => e.id == d.refId).firstOrNull;
     }
-    if (ok(CheckPoint.dose) && sig.unitsPerDose != 1) {
-      parts.add(
-        sig.unitsPerDose == .5
-            ? 'half tablet'
-            : '${sig.unitsPerDose.round()} tablets',
-      );
-    }
-    if (ok(CheckPoint.food)) {
-      if (sig.food == FoodTiming.before) parts.add('before food');
-      if (sig.food == FoodTiming.after) parts.add('after food');
-    }
-    if (ok(CheckPoint.duration)) {
-      if (sig.everyNDays != null) parts.add('every ${sig.everyNDays} days');
-      if (sig.durationDays != null) parts.add('for ${sig.durationDays} days');
-    }
-    if (ok(CheckPoint.purpose) && t.purpose != null) {
-      parts.add('${t.purpose} ke liye');
-    }
-    return parts.join(' ');
+    return db.exact(finalName(m));
+  }
+
+  /// A name heard or read is never used as is: it is a list entry, or a
+  /// person said to keep it as written.
+  bool nameSettled(MergedMedicine m) =>
+      db == null || decisionOf(m).keepAsWritten || refOf(m) != null;
+
+  void pickRef(MergedMedicine m, MedicineRef ref) {
+    final d = decisionOf(m);
+    d
+      ..refId = ref.id
+      ..keepAsWritten = false
+      ..editedName = ref.brand.toUpperCase();
+    notifyListeners();
+  }
+
+  void keepAsWritten(MergedMedicine m) {
+    decisionOf(m)
+      ..keepAsWritten = true
+      ..refId = null;
+    notifyListeners();
   }
 
   // ── Note for the caretaker ─────────────────────────────────────────────
@@ -369,119 +403,11 @@ class VisitWizardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ── Step 3: photos ──────────────────────────────────────────────────────
-
-  final List<PhotoCandidate> candidates = [];
-  int ocrReads = 0;
-
-  int get selectedCount => candidates.where((c) => c.selected).length;
-
-  bool get photosReady =>
-      candidates.any((c) => c.selected && c.label == PhotoLabel.prescription) ||
-      visit.hasPrescription;
-
-  /// Add photos from the camera, the gallery or the recent-photo scan, and
-  /// read each one straight away. [hint] is what the user said it is.
-  Future<void> addPhotos(Iterable<XFile> files, {PhotoLabel? hint}) async {
-    unawaited(_captured());
-    final added = <PhotoCandidate>[];
-    for (final f in files) {
-      final c = PhotoCandidate(
-        path: f.path,
-        label: hint ?? PhotoLabel.prescription,
-      );
-      candidates.add(c);
-      added.add(c);
-    }
-    notifyListeners();
-    for (final c in added) {
-      await _read(c, hinted: hint != null);
-    }
-  }
-
-  /// Add a candidate whose text was already read — the recent-photo scan
-  /// reads while it labels, and that text is reused here, never read twice.
-  void addReadCandidate(String path, String text) {
-    final c = PhotoCandidate(path: path, label: PhotoLabel.prescription);
-    c.ocrText = text;
-    _label(c, ContentGate.judgeText(text), hinted: false);
-    candidates.add(c);
-    notifyListeners();
-  }
-
-  Future<void> _read(PhotoCandidate c, {required bool hinted}) async {
-    if (c.ocrText != null) return; // read once
-    c.reading = true;
-    notifyListeners();
-    final result = await recogniser.read(c.path);
-    ocrReads++;
-    c.reading = false;
-    if (result.unsupported) {
-      // Keep it, as the user labelled it, and say it could not be read.
-      c.unreadable = true;
-      c.selected = true;
-    } else {
-      c.ocrText = result.text;
-      _label(c, ContentGate.judgeText(result.text), hinted: hinted);
-    }
-    notifyListeners();
-  }
-
-  void _label(PhotoCandidate c, ContentVerdict v, {required bool hinted}) {
-    c.evidence = v.evidence;
-    switch (v.kind) {
-      case ContentKind.prescription:
-        c.label = PhotoLabel.prescription;
-      case ContentKind.bill:
-        c.label = PhotoLabel.bill;
-      case ContentKind.medicineStrip:
-        c.label = PhotoLabel.strip;
-      case ContentKind.medicalOther:
-        if (!hinted) c.label = PhotoLabel.prescription;
-      case ContentKind.notMedical:
-        // Never hidden: unticked, with the reason shown, and overridable.
-        c.selected = false;
-        c.reason = 'notMedical';
-    }
-  }
-
-  void setLabel(PhotoCandidate c, PhotoLabel label) {
-    c.label = label;
-    c.selected = true;
-    notifyListeners();
-  }
-
-  void toggleSelected(PhotoCandidate c) {
-    c.selected = !c.selected;
-    notifyListeners();
-  }
-
-  /// Only ticked photos enter the visit, and only now, when the step is left.
-  /// Scanning is an assistant, not an import.
-  Future<void> commitPhotos() async {
-    final paths = visit.photos.map((p) => p.path).toSet();
-    for (final c in candidates.where((c) => c.selected)) {
-      if (paths.contains(c.path)) continue;
-      final kept = await media.keep(
-        visit.id,
-        XFile(c.path),
-        name: '${c.label.name}_${visit.photos.length + 1}',
-      );
-      visit.photos.add(
-        VisitPhoto(path: kept, label: c.label, ocrText: c.ocrText),
-      );
-    }
-    await repository.save(visit);
-  }
-
-  // ── Step 6: processing ──────────────────────────────────────────────────
+  // ── Analysis ───────────────────────────────────────────────────────────
 
   AnalysisResult? analysis;
   bool _analysing = false;
   bool get analysing => _analysing;
-
-  /// Rows read online (with consent) that join the same merge.
-  final List<Mention> onlineMentions = [];
 
   Future<void> runAnalysis() async {
     _analysing = true;
@@ -493,11 +419,14 @@ class VisitWizardController extends ChangeNotifier {
         if (p.ocrText != null && _sourceOf(p.label) != null)
           SourceText(_sourceOf(p.label)!, p.ocrText!),
     ];
-    analysis = OfflineAnalyser.analyse(texts, extra: onlineMentions);
+    analysis = OfflineAnalyser.analyse(texts);
     decisions
       ..clear()
       ..addEntries(
-        analysis!.rows.map((r) => MapEntry(r.id, MedicineDecision())),
+        analysis!.rows.map(
+          (r) =>
+              MapEntry(r.id, MedicineDecision(sig: r.sig, purpose: r.purpose)),
+        ),
       );
     pharmacyIssues = PharmacyCheck.find(
       rows: analysis!.rows,
@@ -548,6 +477,8 @@ class VisitWizardController extends ChangeNotifier {
   /// open. A person's own edit settles all of it.
   bool canConfirm(MergedMedicine m) {
     final d = decisionOf(m);
+    if (!nameSettled(m)) return false;
+    if (checklist && !d.checklistDone) return false;
     if (d.editedSig != null) return true;
     if (openIssuesOf(m).isNotEmpty) return false;
     if (m.verdict != Verdict.red) return true;
@@ -722,8 +653,7 @@ class VisitWizardController extends ChangeNotifier {
     notifyListeners();
   }
 
-  MergedMedicine? _row(String id) =>
-      rows.where((r) => r.id == id).firstOrNull;
+  MergedMedicine? _row(String id) => rows.where((r) => r.id == id).firstOrNull;
 
   /// Undo what earlier answers did, then apply the latest answer to every
   /// question — so "not sure" after an A puts the card back to red.
@@ -819,6 +749,7 @@ class VisitWizardController extends ChangeNotifier {
             sig: finalSig(m),
             startDate: today,
             purpose: m.purpose,
+            refId: refOf(m)?.id,
           ),
       ],
       existing: store.active(),
@@ -841,30 +772,8 @@ class VisitWizardController extends ChangeNotifier {
           : visit.caretakerNote.trim(),
       notePriority: visit.notePriority.name,
     );
-    await _queueOnlineRead();
     await repository.clear();
     return approved;
-  }
-
-  /// No signal at approval: the handwriting read waits in the queue. What it
-  /// finds is attached to this prescription for review — never merged into
-  /// the schedule on its own.
-  Future<void> _queueOnlineRead() async {
-    final s = sync;
-    if (s == null || !_readOnlineLater || await s.network.isOnline()) return;
-    final photos = [
-      for (final p in visit.photosOf(PhotoLabel.prescription)) p.path,
-    ];
-    if (photos.isEmpty) return;
-    await s.enqueue(
-      SyncJob(
-        id: 'gemini-${visit.id}',
-        kind: 'gemini',
-        payload: {'photos': photos},
-        createdAt: _clock(),
-        visitId: visit.id,
-      ),
-    );
   }
 
   @override

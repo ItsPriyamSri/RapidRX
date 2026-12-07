@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/l10n.dart';
 import '../l10n/strings_caretaker.dart';
-import '../theme/app_colors.dart';
+import '../storage/app_prefs.dart';
 import '../theme/app_theme.dart';
 import '../../features/pairing/patient_pairing.dart';
 
@@ -47,7 +47,7 @@ void _showAccount(BuildContext context, VoidCallback onRestart) {
   final name = state.prefs.name;
   showModalBottomSheet<void>(
     context: context,
-    backgroundColor: AppColors.paper,
+    backgroundColor: context.colors.surface,
     showDragHandle: true,
     builder: (sheet) => SafeArea(
       child: Padding(
@@ -71,7 +71,12 @@ void _showAccount(BuildContext context, VoidCallback onRestart) {
                 style: Theme.of(sheet).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              _caretakerLine(sheet, state, s),
+              caretakerLine(
+                sheet,
+                state,
+                s,
+                onUnlinked: () => Navigator.pop(sheet),
+              ),
               const SizedBox(height: 20),
             ],
             OutlinedButton.icon(
@@ -104,7 +109,13 @@ void _showAccount(BuildContext context, VoidCallback onRestart) {
   );
 }
 
-Widget _caretakerLine(BuildContext sheet, AppState state, AppStrings s) {
+/// The linked caretaker, with Unlink; or a line saying there is none.
+Widget caretakerLine(
+  BuildContext sheet,
+  AppState state,
+  AppStrings s, {
+  VoidCallback? onUnlinked,
+}) {
   final linked = LinkedCaretaker.of(state.prefs);
   if (linked == null) {
     return Text(
@@ -123,7 +134,7 @@ Widget _caretakerLine(BuildContext sheet, AppState state, AppStrings s) {
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton(
-          onPressed: () => _confirmUnlink(sheet, state, s, linked),
+          onPressed: () => _confirmUnlink(sheet, state, s, linked, onUnlinked),
           child: Text(s.unlink),
         ),
       ),
@@ -136,6 +147,7 @@ Future<void> _confirmUnlink(
   AppState state,
   AppStrings s,
   LinkedCaretaker linked,
+  VoidCallback? onUnlinked,
 ) async {
   final go = await showDialog<bool>(
     context: sheet,
@@ -156,5 +168,5 @@ Future<void> _confirmUnlink(
   );
   if (go != true) return;
   await unlinkCaretaker(state.prefs);
-  if (sheet.mounted) Navigator.pop(sheet);
+  if (sheet.mounted) onUnlinked?.call();
 }

@@ -6,6 +6,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../domain/dose_alarm.dart';
+import '../domain/dose_clock.dart';
 import '../domain/reminder_planner.dart';
 import '../domain/sig.dart';
 import 'dose_alarm_notification.dart';
@@ -26,7 +27,7 @@ class _AndroidReminders implements DoseReminders {
   bool _launchRead = false;
   final _taps = StreamController<AlarmPayload>.broadcast();
 
-  /// Outside the slot ids (0–7), so a demo never replaces a real alarm.
+  /// Outside the slot ids (0–11), so a demo never replaces a real alarm.
   static const _demoId = 100;
 
   Future<AndroidFlutterLocalNotificationsPlugin?> _android() async {
@@ -112,8 +113,8 @@ class _AndroidReminders implements DoseReminders {
   @override
   Future<void> cancelSlot(DoseSlot slot) async {
     await _android();
-    for (final nudge in [false, true]) {
-      await _plugin!.cancel(id: ReminderPlanner.idFor(slot, nudge: nudge));
+    for (var a = 0; a < DoseClock.alarms; a++) {
+      await _plugin!.cancel(id: ReminderPlanner.idFor(slot, a));
     }
   }
 

@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
-import '../../../core/feedback/pressable.dart';
 import '../../../core/l10n/app_language.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/l10n/strings_recording.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/mention.dart';
 import '../../../platform/dictation.dart';
@@ -149,23 +149,12 @@ class _WordsStepState extends State<WordsStep> {
         ),
         ListenableBuilder(
           listenable: _speech.recorder,
-          builder: (context, _) {
-            final on = _speech.listening;
-            return Pressable(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(72),
-                  backgroundColor: on ? AppColors.red : AppColors.ink,
-                ),
-                icon: Icon(
-                  on ? Icons.stop_rounded : Icons.graphic_eq_rounded,
-                  size: 30,
-                ),
-                label: Text(on ? s.listening : s.speak),
-                onPressed: _toggleSpeak,
-              ),
-            );
-          },
+          builder: (context, _) => _MicButton(
+            key: const ValueKey('speak'),
+            on: _speech.listening,
+            label: _speech.listening ? s.listening : s.speak,
+            onTap: _toggleSpeak,
+          ),
         ),
         RecordingFeedback(
           controller: _speech.recorder,
@@ -175,7 +164,7 @@ class _WordsStepState extends State<WordsStep> {
           onRetry: () => _listen(_speech.retry),
         ),
         const SizedBox(height: 14),
-        OutlinedButton.icon(
+        FilledButton.tonalIcon(
           icon: const Icon(Icons.edit_outlined, size: 26),
           label: Text(s.writeIt),
           onPressed: _write,
@@ -189,9 +178,8 @@ class _WordsStepState extends State<WordsStep> {
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(AppTheme.radius),
-              border: Border.all(color: AppColors.hairline, width: 2),
             ),
             child: Text(
               words.isEmpty ? s.nothingWrittenYet : words,
@@ -211,7 +199,9 @@ class _WordsStepState extends State<WordsStep> {
           children: [
             Icon(
               audioKept ? Icons.check_circle_rounded : Icons.mic_none_rounded,
-              color: audioKept ? AppColors.green : AppColors.inkSoft,
+              color: audioKept
+                  ? context.brand.success
+                  : context.colors.onSurfaceVariant,
               size: 28,
             ),
             const SizedBox(width: 14),
@@ -245,7 +235,9 @@ class _WordsStepState extends State<WordsStep> {
                   child: Text(
                     _clip.recording ? s.stopRecording : s.speak,
                     style: TextStyle(
-                      color: _clip.recording ? AppColors.red : AppColors.muted,
+                      color: _clip.recording
+                          ? context.colors.error
+                          : context.colors.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -264,6 +256,63 @@ class _WordsStepState extends State<WordsStep> {
           },
         ),
       ],
+    );
+  }
+}
+
+/// The one primary control: a big mic. A cookie at rest; a burst in the error
+/// colour while listening, so "it is on" reads from across the room.
+class _MicButton extends StatelessWidget {
+  const _MicButton({
+    super.key,
+    required this.on,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool on;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        // The session buzzes on start and stop.
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Column(
+            children: [
+              M3EShapeContainer(
+                kind: on ? M3EShapeKind.softBurst : M3EShapeKind.cookie9Sided,
+                width: 128,
+                height: 128,
+                color: on ? scheme.error : scheme.primary,
+                child: Icon(
+                  on ? Icons.stop_rounded : Icons.mic_rounded,
+                  size: 56,
+                  color: on ? scheme.onError : scheme.onPrimary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: on ? scheme.error : scheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

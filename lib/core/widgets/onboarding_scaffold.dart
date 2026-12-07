@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/app_language.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../voice/voice_prompt.dart';
 import 'rx_logo.dart';
@@ -127,9 +126,12 @@ class BigTextField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hint,
         errorText: errorText,
-        errorStyle: const TextStyle(fontSize: 18, color: AppColors.red),
+        errorStyle: TextStyle(fontSize: 18, color: context.colors.error),
         prefixText: prefixText,
-        prefixStyle: const TextStyle(fontSize: 24, color: AppColors.muted),
+        prefixStyle: TextStyle(
+          fontSize: 24,
+          color: context.colors.onSurfaceVariant,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 22,
           vertical: 24,
@@ -151,16 +153,16 @@ class HintPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.amberSoft,
+        color: context.brand.soft,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: AppColors.amberBorder),
+        border: Border.all(color: context.colors.outlineVariant),
       ),
       child: Row(
         children: [
           Icon(
             icon ?? Icons.info_outline_rounded,
             size: 22,
-            color: AppColors.ink,
+            color: context.colors.onSurface,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -190,9 +192,9 @@ class OptionalTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.amberSoft,
+        color: context.brand.soft,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.amberBorder),
+        border: Border.all(color: context.colors.outlineVariant),
       ),
       child: Text(text, style: const TextStyle(fontSize: 15)),
     );

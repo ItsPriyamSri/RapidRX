@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_language.dart';
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/rx_logo.dart';
 
 /// Three seconds: the mark, the name, and the tagline — first in English, then
@@ -72,7 +72,9 @@ class _SplashScreenState extends State<SplashScreen> {
               child: Text(
                 strings.tagline,
                 key: ValueKey(_showing),
-                style: text.titleMedium?.copyWith(color: AppColors.muted),
+                style: text.titleMedium?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
               ),
             ),
             const SizedBox(height: 52),
@@ -84,7 +86,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 }
 
-/// A short amber bar with a sliding segment. Calm, not a spinner.
+/// A short orange bar with a sliding segment. Calm, not a spinner.
 class LoadingBar extends StatefulWidget {
   const LoadingBar({super.key, this.width = 120});
 
@@ -117,7 +119,12 @@ class _LoadingBarState extends State<LoadingBar>
       child: AnimatedBuilder(
         animation: _c,
         builder: (context, _) => CustomPaint(
-          painter: _BarPainter(progress: _c.value, segment: segment),
+          painter: _BarPainter(
+            progress: _c.value,
+            segment: segment,
+            track: context.brand.soft,
+            bar: context.colors.primary,
+          ),
         ),
       ),
     );
@@ -125,14 +132,21 @@ class _LoadingBarState extends State<LoadingBar>
 }
 
 class _BarPainter extends CustomPainter {
-  _BarPainter({required this.progress, required this.segment});
+  _BarPainter({
+    required this.progress,
+    required this.segment,
+    required this.track,
+    required this.bar,
+  });
 
   final double progress;
   final double segment;
+  final Color track;
+  final Color bar;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.amberSoft);
+    canvas.drawRect(Offset.zero & size, Paint()..color = track);
     final travel = size.width * (1 + segment);
     final start = progress * travel - size.width * segment;
     final left = start.clamp(0.0, size.width);
@@ -140,7 +154,7 @@ class _BarPainter extends CustomPainter {
     if (right > left) {
       canvas.drawRect(
         Rect.fromLTRB(left, 0, right, size.height),
-        Paint()..color = AppColors.amber,
+        Paint()..color = bar,
       );
     }
   }

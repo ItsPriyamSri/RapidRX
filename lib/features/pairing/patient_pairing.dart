@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/strings_caretaker.dart';
 import '../../core/storage/app_prefs.dart';
+import '../../platform/caretaker_sms.dart';
 import 'pairing_channel.dart';
 import 'pairing_code.dart';
 
@@ -189,6 +191,10 @@ class PatientPairing extends ChangeNotifier {
         ).toJson(),
       ),
     );
+    // The +75 missed-dose SMS goes from this phone, so ask now that there
+    // is someone to send it to (Android only; a no-op elsewhere). Not
+    // awaited: the OS dialog must not hold up the link.
+    unawaited(CaretakerSms.requestPermission());
     _confirmation = await channel.patientLinked(
       c,
       patientName: prefs.name ?? '',

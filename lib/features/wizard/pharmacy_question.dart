@@ -1,11 +1,10 @@
 import 'package:cross_file/cross_file.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/strings_pharmacy.dart';
 import '../../core/plain_language.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/mention.dart';
 import '../../domain/pharmacy_check.dart';
@@ -59,11 +58,7 @@ String pharmacyTitle(PharmacyIssueKind kind, AppStrings s) => switch (kind) {
 };
 
 /// What picking A or B means, in the words on its button's card.
-String pharmacyPickLabel(
-  PharmacyIssue i,
-  PharmacyChoice choice,
-  AppStrings s,
-) {
+String pharmacyPickLabel(PharmacyIssue i, PharmacyChoice choice, AppStrings s) {
   final a = choice == PharmacyChoice.a;
   return switch (i.kind) {
     PharmacyIssueKind.substitution ||
@@ -222,18 +217,18 @@ class _PharmacyQuestionDialogState extends State<PharmacyQuestionDialog> {
       String? pickLabel,
       PharmacyChoice? choice,
     }) => ToneCard(
-      fill: AppColors.surface,
-      border: AppColors.hairline,
+      fill: context.colors.surfaceContainerLowest,
+      border: context.colors.outlineVariant,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             source,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
-              color: AppColors.muted,
+              color: context.colors.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 4),
@@ -346,11 +341,11 @@ class _PharmacyQuestionDialogState extends State<PharmacyQuestionDialog> {
     );
 
     return Dialog(
-      backgroundColor: AppColors.paper,
+      backgroundColor: context.colors.surface,
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        side: const BorderSide(color: AppColors.red, width: 2),
+        side: BorderSide(color: context.colors.error, width: 2),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
@@ -361,18 +356,20 @@ class _PharmacyQuestionDialogState extends State<PharmacyQuestionDialog> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 4, right: 10),
                   child: Icon(
                     Icons.help_outline_rounded,
-                    color: AppColors.red,
+                    color: context.colors.error,
                     size: 30,
                   ),
                 ),
                 Expanded(
                   child: Text(
                     pharmacyTitle(i.kind, s),
-                    style: text.titleLarge?.copyWith(color: AppColors.red),
+                    style: text.titleLarge?.copyWith(
+                      color: context.colors.error,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -410,7 +407,9 @@ class _PharmacyQuestionDialogState extends State<PharmacyQuestionDialog> {
                       _listening
                           ? Icons.stop_circle_rounded
                           : Icons.mic_rounded,
-                      color: _listening ? AppColors.red : AppColors.inkSoft,
+                      color: _listening
+                          ? context.colors.error
+                          : context.colors.onSurfaceVariant,
                       size: 30,
                     ),
                     onPressed: _dictate,
@@ -426,10 +425,10 @@ class _PharmacyQuestionDialogState extends State<PharmacyQuestionDialog> {
                       ? Icons.check_circle_rounded
                       : Icons.mic_none_rounded,
                   color: _recording
-                      ? AppColors.red
+                      ? context.colors.error
                       : _note != null
-                      ? AppColors.green
-                      : AppColors.inkSoft,
+                      ? context.brand.success
+                      : context.colors.onSurfaceVariant,
                 ),
                 label: Text(
                   _recording
@@ -452,7 +451,7 @@ class _PharmacyQuestionDialogState extends State<PharmacyQuestionDialog> {
             TextButton(
               style: TextButton.styleFrom(
                 minimumSize: const Size.fromHeight(AppTheme.tapTarget),
-                foregroundColor: AppColors.red,
+                foregroundColor: context.colors.error,
               ),
               onPressed: () => _done(PharmacyChoice.notSure),
               child: Text(s.phNotSure, textAlign: TextAlign.center),
@@ -494,12 +493,14 @@ class PharmacyIssueNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
-    final tone = settled ? AppColors.green : AppColors.red;
+    final tone = settled ? context.brand.success : context.colors.error;
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
       decoration: BoxDecoration(
-        color: settled ? AppColors.greenSoft : AppColors.surface,
+        color: settled
+            ? context.brand.successContainer
+            : context.colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: tone, width: 2),
       ),
@@ -555,10 +556,12 @@ class UnreadLineCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final text = Theme.of(context).textTheme;
-    final tone = settled ? AppColors.muted : AppColors.red;
+    final tone = settled
+        ? context.colors.onSurfaceVariant
+        : context.colors.error;
     return ToneCard(
-      fill: settled ? AppColors.paper : AppColors.redSoft,
-      border: settled ? AppColors.hairline : AppColors.red,
+      fill: settled ? context.colors.surface : context.colors.errorContainer,
+      border: settled ? context.colors.outlineVariant : context.colors.error,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

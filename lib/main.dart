@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'core/storage/app_prefs.dart';
 import 'core/voice/voice_guide.dart';
+import 'domain/dose_clock.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -11,5 +12,6 @@ Future<void> main() async {
   // here and nowhere else, so goldens (which run in debug mode) never show it.
   if (kDebugMode) VoiceGuide.showDebugStatus = true;
   final prefs = await AppPrefs.load();
+  DoseClock.times = DoseClock.decode(prefs.slotTimes);
   runApp(RapidRxApp(prefs: prefs));
 }

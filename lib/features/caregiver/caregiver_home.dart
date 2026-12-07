@@ -1,14 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_state.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/l10n/strings_caretaker.dart';
+import '../../core/l10n/strings_home.dart';
 import '../../core/plain_language.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/voice/voice_prompt.dart';
 import '../../core/widgets/app_bar_actions.dart';
 import '../../core/widgets/rx_logo.dart';
+import '../../core/widgets/week_strip.dart';
 import '../../domain/schedule_engine.dart';
 import '../../domain/scheduled_medicine.dart';
 import '../../domain/sig.dart';
@@ -67,6 +68,31 @@ class _CaregiverHomeState extends State<CaregiverHome> {
   }
 
   List<ScheduledMedicine> get _meds => _store?.active() ?? const [];
+
+  /// Slots taken and missed from Monday to now, of those already due.
+  (int taken, int due, int missed) _week(DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    var taken = 0, due = 0, missed = 0;
+    for (
+      var d = today.subtract(Duration(days: today.weekday - 1));
+      !d.isAfter(today);
+      d = d.add(const Duration(days: 1))
+    ) {
+      for (final slot in ScheduleEngine.dueOn(_meds, d).keys) {
+        switch (_logs!.statusOf(now, d, slot)) {
+          case DoseStatus.taken:
+            taken++;
+            due++;
+          case DoseStatus.missed:
+            missed++;
+            due++;
+          case DoseStatus.dueNow || DoseStatus.notYet:
+            break;
+        }
+      }
+    }
+    return (taken, due, missed);
+  }
 
   /// Visits that carried a note for the caretaker: high first, newest first.
   List<PrescriptionRecord> get _notes {
@@ -212,6 +238,14 @@ class _CaregiverHomeState extends State<CaregiverHome> {
                 ],
               ),
             if (due.isEmpty && _meds.isNotEmpty) _Muted(s.nothingDueToday),
+            if (_meds.isNotEmpty && _logs != null) ...[
+              const SizedBox(height: 22),
+              Text(s.thisWeek, style: text.titleLarge),
+              const SizedBox(height: 12),
+              WeekStrip(now: now, markOf: (d) => _logs!.markFor(now, d, _meds)),
+              const SizedBox(height: 14),
+              _WeekStats(week: _week(now)),
+            ],
             const SizedBox(height: 22),
             Text(s.alerts, style: text.titleLarge),
             Text(s.alertsWhy, style: text.labelMedium?.copyWith(fontSize: 16)),
@@ -276,10 +310,10 @@ class _LinkCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       decoration: BoxDecoration(
-        color: linked ? AppColors.greenSoft : AppColors.amberSoft,
+        color: linked ? context.brand.successContainer : context.brand.soft,
         borderRadius: BorderRadius.circular(AppTheme.radius),
         border: Border.all(
-          color: linked ? AppColors.green : AppColors.amberBorder,
+          color: linked ? context.brand.success : context.colors.outlineVariant,
           width: 2,
         ),
       ),
@@ -290,7 +324,9 @@ class _LinkCard extends StatelessWidget {
             children: [
               Icon(
                 linked ? Icons.link_rounded : Icons.link_off_rounded,
-                color: linked ? AppColors.green : AppColors.ink,
+                color: linked
+                    ? context.brand.success
+                    : context.colors.onSurface,
                 size: 28,
               ),
               const SizedBox(width: 12),
@@ -328,7 +364,7 @@ class _Muted extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     text,
     style: Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: AppColors.muted),
+        ?.copyWith(color: context.colors.onSurfaceVariant),
   );
 }
 
@@ -342,28 +378,28 @@ class _SlotPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (fill, border, icon, color) = switch (status) {
       DoseStatus.taken => (
-        AppColors.greenSoft,
-        AppColors.green,
+        context.brand.successContainer,
+        context.brand.success,
         Icons.check_circle_rounded,
-        AppColors.green,
+        context.brand.success,
       ),
       DoseStatus.missed => (
-        AppColors.redSoft,
-        AppColors.red,
+        context.colors.errorContainer,
+        context.colors.error,
         Icons.error_rounded,
-        AppColors.red,
+        context.colors.error,
       ),
       DoseStatus.dueNow => (
-        AppColors.amberSoft,
-        AppColors.amberDark,
+        context.brand.soft,
+        context.colors.primary,
         Icons.notifications_active_rounded,
-        AppColors.amberDark,
+        context.colors.primary,
       ),
       DoseStatus.notYet => (
-        AppColors.surface,
-        AppColors.hairline,
+        context.colors.surfaceContainerLowest,
+        context.colors.outlineVariant,
         Icons.schedule_rounded,
-        AppColors.muted,
+        context.colors.onSurfaceVariant,
       ),
     };
     return Container(
@@ -379,10 +415,10 @@ class _SlotPill extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: AppColors.muted,
+              color: context.colors.onSurfaceVariant,
             ),
           ),
         ],
@@ -410,10 +446,12 @@ class _NumberRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
       decoration: BoxDecoration(
-        color: set ? AppColors.greenSoft : AppColors.surface,
+        color: set
+            ? context.brand.successContainer
+            : context.colors.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(AppTheme.radius),
         border: Border.all(
-          color: set ? AppColors.green : AppColors.hairline,
+          color: set ? context.brand.success : context.colors.outlineVariant,
           width: 2,
         ),
       ),
@@ -421,7 +459,9 @@ class _NumberRow extends StatelessWidget {
         children: [
           Icon(
             set ? Icons.person_rounded : Icons.person_add_alt_outlined,
-            color: set ? AppColors.green : AppColors.muted,
+            color: set
+                ? context.brand.success
+                : context.colors.onSurfaceVariant,
             size: 28,
           ),
           const SizedBox(width: 14),
@@ -432,7 +472,9 @@ class _NumberRow extends StatelessWidget {
             ),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppColors.muted),
+            style: TextButton.styleFrom(
+              foregroundColor: context.colors.onSurfaceVariant,
+            ),
             onPressed: onChange,
             child: Text(changeLabel),
           ),
@@ -452,9 +494,21 @@ class NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = L10n.of(context);
     final (fill, border, word) = switch (record.notePriority) {
-      'high' => (AppColors.redSoft, AppColors.red, s.priorityHigh),
-      'medium' => (AppColors.warnSoft, AppColors.warn, s.priorityMedium),
-      _ => (AppColors.greenSoft, AppColors.green, s.priorityLow),
+      'high' => (
+        context.colors.errorContainer,
+        context.colors.error,
+        s.priorityHigh,
+      ),
+      'medium' => (
+        context.brand.warningContainer,
+        context.brand.warning,
+        s.priorityMedium,
+      ),
+      _ => (
+        context.brand.successContainer,
+        context.brand.success,
+        s.priorityLow,
+      ),
     };
     return Container(
       padding: const EdgeInsets.all(16),
@@ -495,6 +549,57 @@ class NoteCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Two numbers a caretaker checks first: doses taken this week, and missed.
+class _WeekStats extends StatelessWidget {
+  const _WeekStats({required this.week});
+
+  final (int, int, int) week;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = L10n.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final (taken, due, missed) = week;
+    Widget tile(String value, String label, IconData icon, Color color) =>
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: color),
+                const SizedBox(height: 6),
+                Text(value, style: theme.textTheme.headlineMedium),
+                Text(label, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        tile(
+          '$taken / $due',
+          s.takenThisWeek,
+          Icons.check_circle_rounded,
+          context.brand.success,
+        ),
+        const SizedBox(width: 12),
+        tile(
+          '$missed',
+          s.missedThisWeek,
+          Icons.error_rounded,
+          missed > 0 ? scheme.error : scheme.onSurfaceVariant,
+        ),
+      ],
     );
   }
 }

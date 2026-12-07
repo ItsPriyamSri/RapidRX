@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapidrx/core/feedback/haptics.dart';
 import 'package:rapidrx/core/l10n/app_language.dart';
@@ -7,9 +7,9 @@ import 'package:rapidrx/features/recording/recording_controller.dart';
 import 'package:rapidrx/features/recording/recording_sessions.dart';
 import 'package:rapidrx/features/visit/capture_tools.dart';
 import 'package:rapidrx/features/wizard/wizard_controller.dart';
+import 'package:rapidrx/features/wizard/input_pages.dart';
 import 'package:rapidrx/features/wizard/wizard_screen.dart';
 import 'package:rapidrx/platform/dictation.dart';
-import 'package:rapidrx/platform/gallery_scanner.dart';
 
 import 'support/fake_haptics.dart';
 import 'support/golden_harness.dart';
@@ -184,11 +184,9 @@ void main() {
       usePhoneSurface(tester, size: const Size(412, 1200));
       await tester.pumpWidget(
         themed(
-          WizardScreen(
+          VoiceInputPage(
             controller: c,
-            consent: (_) async => true,
-            scanner: FakeScanner(const ScanOutcome.unsupported()),
-            photos: FakePhotos(const []),
+            who: SourceKind.doctor,
             dictation: stt,
             audio: mic,
             player: player,
@@ -199,7 +197,7 @@ void main() {
       return c;
     }
 
-    Finder speakButton() => find.byWidgetPredicate((w) => w is FilledButton);
+    Finder speakButton() => find.byKey(const ValueKey('speak'));
 
     testWidgets('speak: idle → listening → recorded 0:42 → deleted', (
       tester,
@@ -300,11 +298,25 @@ void main() {
     testWidgets('caretaker note: the mic says what it heard', (tester) async {
       final c = await open(tester);
       c.setWords(SourceKind.doctor, 'Telma 40 subah khane ke baad');
+      c.setWords(SourceKind.chemist, 'Telma 40 subah khane ke baad');
       await c.next();
+      // The note lives on the verify step, after Next on the hub.
+      await tester.pumpWidget(
+        themed(
+          WizardScreen(
+            controller: c,
+            consent: (_) async => true,
+            photos: FakePhotos(const []),
+            dictation: stt,
+            audio: mic,
+            player: player,
+          ),
+        ),
+      );
       await tester.pump();
-      final mic = find.byIcon(Icons.mic_rounded);
-      await tester.ensureVisible(mic);
-      await tester.tap(mic);
+      final speak = find.byIcon(Icons.mic_rounded);
+      await tester.ensureVisible(speak);
+      await tester.tap(speak);
       await tester.pump();
       expect(find.text('Listening'), findsOneWidget);
       stt.say('BP roz naapein');

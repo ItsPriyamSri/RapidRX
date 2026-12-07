@@ -1,14 +1,15 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/plain_language.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/placement_advisor.dart';
+import '../../doses/slot_times_card.dart';
 import '../wizard_controller.dart';
 import '../wizard_widgets.dart';
 
-/// Step 8: where each new medicine sits beside what is already being taken,
+/// Last step: the patient's times, then where each new medicine sits beside what is already being taken,
 /// with the reason in words. Then one button: approve and add.
 class PlacementStep extends StatelessWidget {
   const PlacementStep({super.key, required this.controller});
@@ -22,6 +23,12 @@ class PlacementStep extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
         StepIntro(s.placementWhy),
+        SlotTimesCard(
+          slots: {
+            for (final p in controller.placements) ...p.medicine.sig.slots,
+          },
+        ),
+        const SizedBox(height: 16),
         for (final p in controller.placements) ...[
           _PlacementCard(placement: p),
           const SizedBox(height: 16),
@@ -51,8 +58,10 @@ class _PlacementCard extends StatelessWidget {
     final caution = placement.reasons.any(_cautions.contains);
 
     return ToneCard(
-      fill: caution ? AppColors.warnSoft : AppColors.greenSoft,
-      border: caution ? AppColors.warn : AppColors.green,
+      fill: caution
+          ? context.brand.warningContainer
+          : context.brand.successContainer,
+      border: caution ? context.brand.warning : context.brand.success,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -60,7 +69,7 @@ class _PlacementCard extends StatelessWidget {
             children: [
               Icon(
                 caution ? Icons.info_outline : Icons.check_circle_outline,
-                color: caution ? AppColors.warn : AppColors.green,
+                color: caution ? context.brand.warning : context.brand.success,
                 size: 28,
               ),
               const SizedBox(width: 12),
@@ -75,7 +84,9 @@ class _PlacementCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             PlainLanguage.describe(m.sig, s, withUnits: false),
-            style: text.bodyMedium?.copyWith(color: AppColors.muted),
+            style: text.bodyMedium?.copyWith(
+              color: context.colors.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(

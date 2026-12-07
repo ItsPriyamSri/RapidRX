@@ -1,9 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:cross_file/cross_file.dart';
-
-import '../../ai/gemini_client.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../platform/network_status.dart';
 import '../../platform/notices.dart';
@@ -16,8 +12,7 @@ import 'sync_queue.dart';
 ///
 /// Save first, sync later: a session recorded with no signal is kept on the
 /// phone and the person carries on. Nothing that arrives later changes a
-/// schedule on its own — an online reading is attached to the prescription
-/// for a person to review.
+/// schedule on its own.
 class SyncService {
   SyncService({
     required this.queue,
@@ -25,13 +20,11 @@ class SyncService {
     required this.notices,
     required this.strings,
     this.store,
-    GeminiClient Function()? gemini,
     this.alerts,
     this.pmjay,
     this.onPmjayCard,
     DateTime Function()? clock,
-  }) : _gemini = gemini ?? GeminiClient.new,
-       _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now;
 
   final SyncQueue queue;
   final NetworkStatus network;
@@ -39,7 +32,6 @@ class SyncService {
   AppStrings strings;
 
   final MedicineStore? store;
-  final GeminiClient Function() _gemini;
   final WhatsAppAlerts? alerts;
   final PmjayClient? pmjay;
   final DateTime Function() _clock;
@@ -96,49 +88,12 @@ class SyncService {
   }
 
   Map<String, Future<JobResult> Function(SyncJob)> get _handlers => {
-    'gemini': _geminiRead,
+    // The online handwriting read is gone: a job queued by an older build
+    // is dropped, never left waiting forever.
+    'gemini': (_) async => JobResult.failed,
     'alert': _alert,
     'pmjay': _pmjayFetch,
   };
-
-  Future<JobResult> _geminiRead(SyncJob job) async {
-    final store = this.store;
-    final visitId = job.visitId;
-    if (store == null || visitId == null) return JobResult.failed;
-    final client = _gemini();
-    if (!client.configured) return JobResult.failed;
-    final readings = <Map<String, Object?>>[];
-    for (final path in (job.payload['photos'] as List).cast<String>()) {
-      try {
-        final bytes = await XFile(path).readAsBytes();
-        final r = await client.readPrescription(bytes);
-        readings.addAll([
-          for (final m in r.medicines)
-            {
-              'name': m.name,
-              'instruction': m.instruction,
-              'raw': m.raw,
-              'uncertain': m.uncertain,
-            },
-        ]);
-      } on GeminiException catch (e) {
-        return switch (e.failure) {
-          GeminiFailure.timedOut || GeminiFailure.rejected => JobResult.retry,
-          _ => JobResult.failed,
-        };
-      } catch (_) {
-        // The photo is gone: nothing to read, ever.
-        return JobResult.failed;
-      }
-    }
-    await store.attachOnlineReading(visitId, jsonEncode(readings));
-    await notices.show(
-      NoticeIds.newReading,
-      strings.newReadingTitle,
-      strings.newReading,
-    );
-    return JobResult.done;
-  }
 
   Future<JobResult> _alert(SyncJob job) async {
     final r = await (alerts ?? WhatsAppAlerts()).sendAutomatic(

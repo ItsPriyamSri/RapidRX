@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/l10n/l10n.dart';
+import '../../core/l10n/strings_flow.dart';
 import '../../core/plain_language.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/voice/voice_prompt.dart';
 import '../../core/widgets/pictograms.dart';
@@ -15,6 +15,8 @@ import '../patient/prescriptions_screen.dart';
 import 'dose_log_store.dart';
 import 'dose_screen.dart';
 import 'month_calendar.dart';
+import 'slot_times_card.dart';
+import 'strip_photos_screen.dart';
 
 /// Today, slot by slot, and the month.
 ///
@@ -74,6 +76,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     if (mounted) setState(() => _meds = widget.store.active());
   }
 
+  Future<void> _strips() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            StripPhotosScreen(medicines: _meds, store: widget.store),
+      ),
+    );
+    if (mounted) setState(() => _meds = widget.store.active());
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = L10n.of(context);
@@ -121,7 +133,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     const SizedBox(height: 6),
                     Text(
                       s.takeOnlyWhenNeeded(sos.map((m) => m.name).join(', ')),
-                      style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                      style: text.bodyMedium?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                   if (widget.reminderBanner != null) ...[
@@ -134,6 +148,19 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   MonthCalendar(
                     month: now,
                     markOf: (d) => widget.logs.markFor(now, d, _meds),
+                  ),
+                  const SizedBox(height: 24),
+                  SlotTimesCard(
+                    slots: {for (final m in _meds) ...m.sig.slots},
+                    // New times move the alarms: re-sync, as on opening.
+                    onChanged: () =>
+                        widget.onOpened?.call(_meds, widget.clock()),
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.photo_camera_outlined),
+                    label: Text(s.stripsAdd),
+                    onPressed: _strips,
                   ),
                 ],
               ),
@@ -180,28 +207,28 @@ class _SlotCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final (fill, border, icon, color) = switch (status) {
       DoseStatus.taken => (
-        AppColors.greenSoft,
-        AppColors.green,
+        context.brand.successContainer,
+        context.brand.success,
         Icons.check_circle_rounded,
-        AppColors.green,
+        context.brand.success,
       ),
       DoseStatus.missed => (
-        AppColors.redSoft,
-        AppColors.red,
+        context.colors.errorContainer,
+        context.colors.error,
         Icons.error_rounded,
-        AppColors.red,
+        context.colors.error,
       ),
       DoseStatus.dueNow => (
-        AppColors.amberSoft,
-        AppColors.amberDark,
+        context.brand.soft,
+        context.colors.primary,
         Icons.notifications_active_rounded,
-        AppColors.amberDark,
+        context.colors.primary,
       ),
       DoseStatus.notYet => (
-        AppColors.surface,
-        AppColors.hairline,
+        context.colors.surfaceContainerLowest,
+        context.colors.outlineVariant,
         Icons.schedule_rounded,
-        AppColors.muted,
+        context.colors.onSurfaceVariant,
       ),
     };
 
@@ -219,7 +246,11 @@ class _SlotCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(22, 18, 18, 18),
           child: Row(
             children: [
-              Icon(slotIcon(slot), size: 38, color: AppColors.inkSoft),
+              Icon(
+                slotIcon(slot),
+                size: 38,
+                color: context.colors.onSurfaceVariant,
+              ),
               const SizedBox(width: 18),
               Expanded(
                 child: Column(
@@ -249,7 +280,9 @@ class _SlotCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: color == AppColors.muted ? AppColors.muted : color,
+                      color: color == context.colors.onSurfaceVariant
+                          ? context.colors.onSurfaceVariant
+                          : color,
                     ),
                   ),
                 ],
@@ -271,21 +304,24 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      color: AppColors.amberSoft,
+      color: context.brand.soft,
       borderRadius: BorderRadius.circular(AppTheme.radius),
-      border: Border.all(color: AppColors.amberBorder, width: 2),
+      border: Border.all(color: context.colors.outlineVariant, width: 2),
     ),
     child: Row(
       children: [
-        const Icon(Icons.notifications_off_outlined, color: AppColors.muted),
+        Icon(
+          Icons.notifications_off_outlined,
+          color: context.colors.onSurfaceVariant,
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w600,
-              color: AppColors.muted,
+              color: context.colors.onSurfaceVariant,
             ),
           ),
         ),

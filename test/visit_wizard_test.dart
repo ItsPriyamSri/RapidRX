@@ -12,36 +12,32 @@ import 'package:rapidrx/features/wizard/wizard_models.dart';
 import 'support/wizard_fakes.dart';
 
 void main() {
-  Future<void> to(VisitWizardController c, WizardStep step) async {
-    while (c.step != step) {
-      await c.next();
-    }
-  }
-
   test('the whole visit, end to end, onto the schedule', () async {
-    final c = await wizard();
+    final c = await wizard(withDb: true);
     c.setWords(SourceKind.doctor, 'Telma chalu rakhiye, BP ke liye');
-    await c.next(); // takeaways
+    c.refreshTakeaways(SourceKind.doctor);
     final telmaRow = c.takeaways(SourceKind.doctor).single;
     expect(telmaRow.name, 'Telma');
     // No time was said, so the row waits for a person — who ticks it.
     expect(telmaRow.ticked, isFalse);
     c.toggleTakeaway(SourceKind.doctor, 0);
 
-    await c.next(); // photos
-    await c.addPhotos([XFile('bill.jpg'), XFile('rx.jpg')]);
-    expect(c.candidates.map((x) => x.label), [
-      PhotoLabel.bill,
-      PhotoLabel.prescription,
-    ]);
-    await c.next(); // pharmacy words
-    await c.skip(); // → processing, chemist skipped
-    expect(c.step, WizardStep.processing);
+    expect(
+      await c.addInputPhoto(XFile('rx.jpg'), PhotoLabel.prescription),
+      isNull,
+    );
+    expect(await c.addInputPhoto(XFile('bill.jpg'), PhotoLabel.bill), isNull);
+    expect(c.inputsDone, 3);
+    expect(c.foundBy(InputKind.bill), 2);
+
+    await c.next(); // analysis → verify
+    expect(c.step, WizardStep.verify);
     expect(c.rows.map((r) => r.name), ['TELMA 40', 'GLYCOMET 500 SR']);
     expect(c.rows.every((r) => r.verdict == Verdict.green), isTrue);
-
-    await c.next(); // medicines
     expect(c.canGoNext, isFalse, reason: 'every card must be decided');
+    // Both printed names are exact hits in the medicine list.
+    expect(c.rows.map((r) => c.refOf(r)?.brand), ['Telma', 'Glycomet']);
+
     // The bill sold 15 GLYCOMET for a 60-tablet course: a person is asked,
     // and says the course is right (they will buy the rest).
     final question = c.questionsToAsk.single;
@@ -59,98 +55,102 @@ void main() {
     );
     final approved = await c.approve();
     expect(approved.map((m) => m.name), ['TELMA 40', 'GLYCOMET 500 SR']);
+    expect(approved.map((m) => m.refId), ['telma', 'glycomet']);
     expect(c.store.active(), hasLength(2));
     expect(c.store.records().single.id, 'v1');
     expect(c.repository.loadDraft(), isNull, reason: 'draft cleared');
     expect(c.store.active().first.purpose, 'BP');
   });
 
-  test('OCR runs once: the text read while labelling is reused', () async {
-    final c = await wizard();
-    await to(c, WizardStep.photos);
-    await c.addPhotos([XFile('bill.jpg'), XFile('rx.jpg')]);
-    await to(c, WizardStep.processing);
-    await c.runAnalysis();
-    await c.runAnalysis();
-    expect((c.recogniser as FakeRecogniser).reads, hasLength(2));
-    expect(c.ocrReads, 2);
-  });
-
-  test(
-    'only ticked photos enter the visit, and only when the step is left',
-    () async {
+  group('the hub', () {
+    test('any two inputs unlock Next; one is not enough', () async {
       final c = await wizard();
-      await to(c, WizardStep.photos);
-      await c.addPhotos([
-        XFile('bill.jpg'),
-        XFile('rx.jpg'),
-        XFile('beach.jpg'),
-      ]);
-      expect(c.visit.photos, isEmpty, reason: 'scanning is not an import');
+      expect(c.canGoNext, isFalse);
+      c.setWords(SourceKind.chemist, 'Telma 40 subah');
+      expect(c.inputsDone, 1);
+      expect(c.canGoNext, isFalse);
+      await c.addInputPhoto(XFile('bill.jpg'), PhotoLabel.bill);
+      expect(c.canGoNext, isTrue);
+    });
 
-      await c.next();
-      expect(c.visit.photos.map((p) => p.path), ['bill.jpg', 'rx.jpg']);
-    },
-  );
-
-  test(
-    'a holiday photo arrives unticked, with its reason, never hidden',
-    () async {
+    test('a handwritten prescription is skipped, and does not count', () async {
       final c = await wizard();
-      await to(c, WizardStep.photos);
-      await c.addPhotos([XFile('beach.jpg')]);
-      final beach = c.candidates.single;
-      expect(beach.selected, isFalse);
-      expect(beach.reason, isNotNull);
+      await c.markHandwritten();
+      expect(c.stateOf(InputKind.prescription), InputState.skippedHandwritten);
+      expect(c.inputsDone, 0);
+      c.setWords(SourceKind.doctor, 'Telma 40 subah');
+      expect(c.canGoNext, isFalse);
+    });
 
-      c.toggleSelected(beach); // use it anyway
-      expect(beach.selected, isTrue);
-    },
-  );
+    test('a photo with no readable medicine on the prescription tile is '
+        'turned away as handwriting, and nothing is kept', () async {
+      final c = await wizard();
+      expect(
+        await c.addInputPhoto(XFile('scrawl.jpg'), PhotoLabel.prescription),
+        PhotoRejection.handwritten,
+      );
+      expect(c.visit.photos, isEmpty);
+      expect(c.stateOf(InputKind.prescription), InputState.empty);
+    });
 
-  test('Next is locked until a prescription photo is ticked', () async {
-    final c = await wizard();
-    await to(c, WizardStep.photos);
-    expect(c.canGoNext, isFalse);
-    await c.addPhotos([XFile('bill.jpg')]);
-    expect(c.canGoNext, isFalse, reason: 'a bill alone is not enough');
-    await c.addPhotos([XFile('rx.jpg')]);
-    expect(c.canGoNext, isTrue);
+    test(
+      'a holiday photo is not medical; a bill is not a prescription',
+      () async {
+        final c = await wizard();
+        expect(
+          await c.addInputPhoto(XFile('beach.jpg'), PhotoLabel.bill),
+          PhotoRejection.notMedical,
+        );
+        expect(
+          await c.addInputPhoto(XFile('bill.jpg'), PhotoLabel.prescription),
+          PhotoRejection.wrongKind,
+        );
+        expect(c.visit.photos, isEmpty);
+      },
+    );
+
+    test(
+      'where photos cannot be read, the tile says so and keeps nothing',
+      () async {
+        final c = await wizard(ocrSupported: false);
+        expect(
+          await c.addInputPhoto(XFile('rx.jpg'), PhotoLabel.prescription),
+          PhotoRejection.cannotRead,
+        );
+        expect(c.visit.photos, isEmpty);
+      },
+    );
+
+    test('a printed prescription after "handwritten" replaces the skip, '
+        'and a second photo replaces the first', () async {
+      final c = await wizard();
+      await c.markHandwritten();
+      await c.addInputPhoto(XFile('rx.jpg'), PhotoLabel.prescription);
+      await c.addInputPhoto(XFile('rx.jpg'), PhotoLabel.prescription);
+      expect(c.stateOf(InputKind.prescription), InputState.done);
+      expect(c.visit.photosOf(PhotoLabel.prescription), hasLength(1));
+      expect(c.ocrReads, 2);
+    });
   });
-
-  test(
-    'where photos cannot be read, they are kept and the screen says so',
-    () async {
-      final c = await wizard(ocrSupported: false);
-      await to(c, WizardStep.photos);
-      await c.addPhotos([XFile('rx.jpg')]);
-      final x = c.candidates.single;
-      expect(x.unreadable, isTrue);
-      expect(x.selected, isTrue);
-      expect(x.ocrText, isNull);
-    },
-  );
 
   test('an unticked takeaway never reaches the analysis', () async {
     final c = await wizard();
     c.setWords(SourceKind.doctor, 'Telma 40 subah. Shelcal raat ko.');
-    await c.next();
+    c.refreshTakeaways(SourceKind.doctor);
     final rows = c.takeaways(SourceKind.doctor);
     expect(rows.map((r) => r.name), ['Telma 40', 'Shelcal']);
     c.toggleTakeaway(SourceKind.doctor, 1); // untick Shelcal
-    await to(c, WizardStep.photos);
-    await c.addPhotos([XFile('rx.jpg')]);
-    await to(c, WizardStep.processing);
+    await c.addInputPhoto(XFile('rx.jpg'), PhotoLabel.prescription);
+    await c.next();
     expect(c.rows.map((r) => r.name), isNot(contains('SHELCAL')));
   });
 
-  test('ticks and edits survive going back and forward again', () async {
+  test('ticks and edits survive leaving the page and coming back', () async {
     final c = await wizard();
     c.setWords(SourceKind.doctor, 'Telma 40 subah');
-    await c.next();
+    c.refreshTakeaways(SourceKind.doctor);
     c.editTakeaway(SourceKind.doctor, 0, 'Telma 40', 'raat ko');
-    c.back();
-    await c.next();
+    c.refreshTakeaways(SourceKind.doctor);
     expect(c.takeaways(SourceKind.doctor).single.sig.slots, [DoseSlot.night]);
   });
 
@@ -160,13 +160,70 @@ void main() {
       SourceKind.doctor,
       'Telma 40 subah. Come back after ten days for review.',
     );
-    await c.next();
+    c.refreshTakeaways(SourceKind.doctor);
     final rows = c.takeaways(SourceKind.doctor);
     expect(
       rows.where((r) => r.isNote).single.name,
       'Come back after ten days for review',
     );
     expect(rows.firstWhere((r) => !r.isNote).sig.durationDays, isNull);
+  });
+
+  group('verify', () {
+    test(
+      'a misheard name is never used as is: a person picks from the list',
+      () async {
+        final c = await wizard(withDb: true);
+        c.setWords(SourceKind.doctor, 'Telna 40 subah');
+        c.setWords(SourceKind.chemist, 'Telna 40 subah');
+        await c.next();
+        final row = c.rows.single;
+        expect(c.nameSettled(row), isFalse);
+        expect(c.canConfirm(row), isFalse);
+        expect(c.matchesFor(row).first.ref.brand, 'Telma');
+
+        c.pickRef(row, c.matchesFor(row).first.ref);
+        expect(c.nameSettled(row), isTrue);
+        expect(c.finalName(row), 'TELMA');
+        c.confirm(row);
+        await c.next();
+        final approved = await c.approve();
+        expect(approved.single.refId, 'telma');
+      },
+    );
+
+    test('"keep as written" settles a name that is not in the list', () async {
+      final c = await wizard(withDb: true);
+      c.setWords(SourceKind.doctor, 'Zorblex 10 subah');
+      c.setWords(SourceKind.chemist, 'Zorblex 10 subah');
+      await c.next();
+      final row = c.rows.single;
+      expect(c.matchesFor(row), isEmpty);
+      c.keepAsWritten(row);
+      expect(c.canConfirm(row), isTrue);
+    });
+
+    test(
+      'the pharmacist runs the checklist before a card can be confirmed',
+      () async {
+        final c = await wizard();
+        c.setWords(SourceKind.doctor, 'Telma 40 subah');
+        await c.addInputPhoto(XFile('bill.jpg'), PhotoLabel.bill);
+        await c.next();
+        c.setVerifier(Verifier.pharmacist);
+        final telma = c.rows.firstWhere((r) => r.name == 'TELMA 40');
+        expect(c.canConfirm(telma), isFalse);
+        final checks = c.decisionOf(telma).checks;
+        // Nothing about food was heard: it starts as "not provided".
+        expect(checks[CheckPoint.food], CheckState.notProvided);
+        for (final p in CheckPoint.values) {
+          if (checks[p] == CheckState.unchecked) {
+            c.setCheck(telma, p, CheckState.confirmed);
+          }
+        }
+        expect(c.canConfirm(telma), isTrue);
+      },
+    );
   });
 
   group('a red card', () {
@@ -178,9 +235,9 @@ void main() {
         ocr: {'rx.jpg': 'Rx\nTab Telma 40  1-0-1', 'bill.jpg': billText},
       );
       c.setWords(SourceKind.doctor, 'Telma 40 sirf raat ko');
-      await to(c, WizardStep.photos);
-      await c.addPhotos([XFile('rx.jpg'), XFile('bill.jpg')]);
-      await to(c, WizardStep.medicines);
+      await c.addInputPhoto(XFile('rx.jpg'), PhotoLabel.prescription);
+      await c.addInputPhoto(XFile('bill.jpg'), PhotoLabel.bill);
+      await c.next();
       telma = c.rows.firstWhere((r) => r.name == 'TELMA 40');
     });
 

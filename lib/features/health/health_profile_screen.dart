@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/feedback/haptics.dart';
 import '../../core/feedback/pressable.dart';
 import '../../core/l10n/l10n.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/onboarding_scaffold.dart';
 import '../wizard/wizard_widgets.dart';
@@ -220,8 +219,10 @@ class _CardView extends StatelessWidget {
     final s = L10n.of(context);
     final text = Theme.of(context).textTheme;
     return ToneCard(
-      fill: confirmed ? AppColors.greenSoft : AppColors.surface,
-      border: confirmed ? AppColors.green : AppColors.amberBorder,
+      fill: confirmed
+          ? context.brand.successContainer
+          : context.colors.surfaceContainerLowest,
+      border: confirmed ? context.brand.success : context.colors.outlineVariant,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -238,14 +239,14 @@ class _CardView extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             s.eligibleCover(card.cover),
-            style: text.titleMedium?.copyWith(color: AppColors.green),
+            style: text.titleMedium?.copyWith(color: context.brand.success),
           ),
           Text(s.validTill(card.validTill), style: text.bodySmall),
           const SizedBox(height: 14),
           if (confirmed)
             Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: AppColors.green),
+                Icon(Icons.check_circle_rounded, color: context.brand.success),
                 const SizedBox(width: 8),
                 Text(s.cardConfirmed, style: text.titleMedium),
               ],
@@ -258,7 +259,7 @@ class _CardView extends StatelessWidget {
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(AppTheme.tapTarget),
-                      backgroundColor: AppColors.green,
+                      backgroundColor: context.brand.success,
                     ),
                     onPressed: onYes,
                     child: Text(s.yesThisIsMe),
@@ -282,9 +283,14 @@ class _CardView extends StatelessWidget {
       children: [
         SizedBox(
           width: 110,
-          child: Text(
-            k,
-            style: const TextStyle(fontSize: 16, color: AppColors.muted),
+          child: Builder(
+            builder: (context) => Text(
+              k,
+              style: TextStyle(
+                fontSize: 16,
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
         Expanded(
