@@ -17,7 +17,7 @@ class SyncJob {
 
   final String id;
 
-  /// Which handler runs it: `gemini`, `alert`, `pmjay`.
+  /// Which handler runs it: `alert`.
   final String kind;
   final Map<String, Object?> payload;
   final DateTime createdAt;

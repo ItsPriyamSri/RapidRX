@@ -38,8 +38,6 @@ class ScheduledMedicine {
   /// kept it as written ("not in our list").
   final String? refId;
 
-  bool get hasStrip => stripFront != null || stripBack != null;
-
   ScheduledMedicine copyWith({
     Sig? sig,
     bool? active,
@@ -114,16 +112,6 @@ class PrescriptionRecord {
   /// A handwriting reading that finished after approval, as JSON. Kept for a
   /// person to review; it never changes the schedule on its own.
   final String? onlineReading;
-
-  PrescriptionRecord withOnlineReading(String json) => PrescriptionRecord(
-    id: id,
-    addedAt: addedAt,
-    medicineNames: medicineNames,
-    evidence: evidence,
-    caretakerNote: caretakerNote,
-    notePriority: notePriority,
-    onlineReading: json,
-  );
 
   Map<String, Object?> toJson() => {
     'id': id,

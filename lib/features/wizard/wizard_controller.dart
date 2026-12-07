@@ -407,7 +407,6 @@ class VisitWizardController extends ChangeNotifier {
 
   AnalysisResult? analysis;
   bool _analysing = false;
-  bool get analysing => _analysing;
 
   Future<void> runAnalysis() async {
     _analysing = true;
@@ -605,10 +604,6 @@ class VisitWizardController extends ChangeNotifier {
   List<PharmacyIssue> openIssuesOf(MergedMedicine m) =>
       issuesOf(m).where((i) => !isSettled(i)).toList();
 
-  /// Red while any question on the card is open — never quietly green.
-  Verdict verdictOf(MergedMedicine m) =>
-      openIssuesOf(m).isNotEmpty ? Verdict.red : m.verdict;
-
   /// The questions to pop up now, in order: never answered, not shown since
   /// the analysis ran, and not already settled on the card.
   List<PharmacyIssue> get questionsToAsk => [
@@ -616,8 +611,6 @@ class VisitWizardController extends ChangeNotifier {
       if (resolutionOf(i) == null && !_asked.contains(i.key) && !isSettled(i))
         i,
   ];
-
-  void markAsked(PharmacyIssue i) => _asked.add(i.key);
 
   /// A person's answer. Kept on the visit whatever it is; only A or B
   /// changes a card, and it does so as a person's decision.

@@ -4,7 +4,6 @@ import '../../core/l10n/app_strings.dart';
 import '../../platform/network_status.dart';
 import '../../platform/notices.dart';
 import '../caregiver/whatsapp_alerts.dart';
-import '../health/pmjay_client.dart';
 import '../medicines/medicine_store.dart';
 import 'sync_queue.dart';
 
@@ -21,8 +20,6 @@ class SyncService {
     required this.strings,
     this.store,
     this.alerts,
-    this.pmjay,
-    this.onPmjayCard,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -33,12 +30,7 @@ class SyncService {
 
   final MedicineStore? store;
   final WhatsAppAlerts? alerts;
-  final PmjayClient? pmjay;
   final DateTime Function() _clock;
-
-  /// A PM-JAY card found in the background: saved unconfirmed, for the
-  /// patient to say "yes, this is me".
-  final Future<void> Function(AyushmanCard card)? onPmjayCard;
 
   StreamSubscription<bool>? _sub;
   bool _draining = false;
@@ -88,11 +80,11 @@ class SyncService {
   }
 
   Map<String, Future<JobResult> Function(SyncJob)> get _handlers => {
-    // The online handwriting read is gone: a job queued by an older build
-    // is dropped, never left waiting forever.
+    // The online handwriting read and PM-JAY lookup are gone: a job queued
+    // by an older build is dropped, never left waiting forever.
     'gemini': (_) async => JobResult.failed,
+    'pmjay': (_) async => JobResult.failed,
     'alert': _alert,
-    'pmjay': _pmjayFetch,
   };
 
   Future<JobResult> _alert(SyncJob job) async {
@@ -102,16 +94,5 @@ class SyncService {
     );
     if (r.sent) return JobResult.done;
     return r.retryable ? JobResult.retry : JobResult.failed;
-  }
-
-  Future<JobResult> _pmjayFetch(SyncJob job) async {
-    final r = await (pmjay ?? MockPmjayClient()).fetch(
-      job.payload['id']! as String,
-    );
-    if (r case PmjayFound(:final card)) {
-      await onPmjayCard?.call(card);
-    }
-    // Not found and bad format are answers too; they are not retried.
-    return JobResult.done;
   }
 }

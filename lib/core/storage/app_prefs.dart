@@ -97,50 +97,15 @@ class AppPrefs {
   static const _age = 'health_age';
   static const _height = 'health_height_cm';
   static const _weight = 'health_weight_kg';
+  // Written by older builds; kept only so "forget me" wipes them.
   static const _ayushmanId = 'ayushman_id';
   static const _ayushmanCard = 'ayushman_card';
   static const _ayushmanFound = 'ayushman_card_found';
 
-  /// A card looked up in the background, waiting for "yes, this is me".
-  String? get foundAyushmanCardJson => _prefs.getString(_ayushmanFound);
-
-  Future<void> setFoundAyushmanCard(String? json) =>
-      _setOrRemoveString(_ayushmanFound, json);
-
-  /// The patient said the found card is theirs.
-  Future<void> confirmFoundAyushmanCard(String pmjayId) async {
-    final json = foundAyushmanCardJson;
-    if (json == null) return;
-    await _prefs.setString(_ayushmanCard, json);
-    await _prefs.setString(_ayushmanId, pmjayId);
-    await _prefs.remove(_ayushmanFound);
-  }
-
   /// Required for a patient; null until the health screen is done.
   int? get age => _prefs.getInt(_age);
-  int? get heightCm => _prefs.getInt(_height);
-  int? get weightKg => _prefs.getInt(_weight);
-  String? get ayushmanId => _prefs.getString(_ayushmanId);
 
-  /// The card the patient confirmed as theirs, as JSON.
-  String? get ayushmanCardJson => _prefs.getString(_ayushmanCard);
-
-  Future<void> setHealth({
-    required int age,
-    int? heightCm,
-    int? weightKg,
-    String? ayushmanId,
-    String? ayushmanCardJson,
-  }) async {
-    await _prefs.setInt(_age, age);
-    await _setOrRemoveInt(_height, heightCm);
-    await _setOrRemoveInt(_weight, weightKg);
-    await _setOrRemoveString(_ayushmanId, ayushmanId);
-    await _setOrRemoveString(_ayushmanCard, ayushmanCardJson);
-  }
-
-  Future<void> _setOrRemoveInt(String key, int? v) =>
-      v == null ? _prefs.remove(key) : _prefs.setInt(key, v);
+  Future<void> setHealth({required int age}) => _prefs.setInt(_age, age);
 
   Future<void> _setOrRemoveString(String key, String? v) =>
       v == null || v.isEmpty ? _prefs.remove(key) : _prefs.setString(key, v);

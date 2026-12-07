@@ -4,11 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapidrx/core/l10n/app_language.dart';
 import 'package:rapidrx/core/l10n/app_strings.dart';
-import 'package:rapidrx/core/storage/app_prefs.dart';
 import 'package:rapidrx/domain/mention.dart';
 import 'package:rapidrx/domain/scheduled_medicine.dart';
-import 'package:rapidrx/features/health/health_profile_controller.dart';
-import 'package:rapidrx/features/health/pmjay_client.dart';
 import 'package:rapidrx/features/medicines/medicine_store.dart';
 import 'package:rapidrx/features/patient/prescriptions_screen.dart';
 import 'package:rapidrx/features/sync/sync_queue.dart';
@@ -161,32 +158,6 @@ void main() {
       await sync.queue.add(job('old', kind: 'gemini', at: now));
       await sync.drainNow();
       expect(sync.queue.isEmpty, isTrue);
-    });
-
-    test('a PM-JAY lookup with no signal is queued, then found later '
-        'and kept unconfirmed', () async {
-      String? found;
-      final sync = SyncService(
-        queue: SyncQueue(prefs),
-        network: net,
-        notices: notices,
-        strings: en,
-        pmjay: MockPmjayClient(delay: Duration.zero),
-        onPmjayCard: (card) async => found = card.pmjayId,
-        clock: () => now,
-      );
-      final health = HealthProfileController(
-        prefs: AppPrefs(prefs),
-        pmjay: MockPmjayClient(delay: Duration.zero),
-        sync: sync,
-      );
-      await health.fetch(MockPmjayClient.demoId);
-      expect(health.state, PmjayState.queued);
-      expect(found, isNull);
-
-      net.online = true;
-      await sync.drainNow();
-      expect(found, MockPmjayClient.demoId);
     });
   });
 

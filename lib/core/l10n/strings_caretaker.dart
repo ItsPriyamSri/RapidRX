@@ -5,25 +5,9 @@ import 'app_strings.dart';
 /// by type. Same rule as AppStrings: English and Hindi side by side.
 extension CaretakerStrings on AppStrings {
   // ── Who are you to the patient? ─────────────────────────────────────────
-  String get caretakerTypeQuestion =>
-      pick('Who are you to the patient?', 'आप मरीज़ के कौन हैं?');
-  String get caretakerTypeWhy => pick(
-    'This decides what you can see.',
-    'इससे तय होता है कि आप क्या देख पाएँगे।',
-  );
   String get familyMember => pick('Family member', 'परिवार का सदस्य');
-  String get familyMemberWhy => pick(
-    'Son, daughter, spouse or relative. You see everything.',
-    'बेटा, बेटी, पति-पत्नी या रिश्तेदार। आप सब कुछ देख पाएँगे।',
-  );
   String get commercialCaretaker =>
       pick('Non-family caretaker', 'परिवार से बाहर के देखभालकर्ता');
-  String get commercialCaretakerWhy => pick(
-    'A paid attendant or nurse. The patient sets a PIN, and you see '
-        'the doses and notes.',
-    'पैसे लेकर देखभाल करने वाले या नर्स। मरीज़ एक PIN रखेंगे, और आप '
-        'दवाई और नोट देख पाएँगे।',
-  );
   String caretakerTypeLabel(CaretakerType t) => switch (t) {
     CaretakerType.family => familyMember,
     CaretakerType.commercial => commercialCaretaker,

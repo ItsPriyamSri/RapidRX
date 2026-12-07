@@ -817,16 +817,6 @@ class _SettingsSheet extends StatelessWidget {
 
 // ── Navigation helpers ───────────────────────────────────────────────────
 
-Future<void> openPrescriptions(BuildContext context) async {
-  final navigator = Navigator.of(context);
-  final (records, waiting) = await _PrescriptionsTab._load();
-  await navigator.push(
-    MaterialPageRoute<void>(
-      builder: (_) => PrescriptionsScreen(records: records, waiting: waiting),
-    ),
-  );
-}
-
 /// The month, slot times and strip photos: one tap down from Today.
 Future<void> openSchedule(BuildContext context) async {
   final navigator = Navigator.of(context);

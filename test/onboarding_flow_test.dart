@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rapidrx/app.dart';
 import 'package:rapidrx/core/storage/app_prefs.dart';
-import 'package:rapidrx/features/health/pmjay_client.dart';
 import 'package:rapidrx/features/pairing/pairing_code.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,7 +27,6 @@ void main() {
     prefs: p,
     showSplash: false,
     stageDelay: const Duration(milliseconds: 10),
-    pmjay: MockPmjayClient(delay: Duration.zero),
     enableSync: false,
   );
 
@@ -241,10 +239,8 @@ void main() {
 
   test('forgetting who this is also forgets their health', () async {
     final p = await prefs();
-    await p.setHealth(age: 64, heightCm: 165, ayushmanId: 'PMJ4K7Q2X');
+    await p.setHealth(age: 64);
     await p.clearIdentity();
     expect(p.age, isNull);
-    expect(p.heightCm, isNull);
-    expect(p.ayushmanId, isNull);
   });
 }

@@ -71,10 +71,4 @@ abstract final class ScheduleEngine {
     final left = daysLeft(m, date);
     return left != null && left <= 0;
   }
-
-  /// Whether anything at all is due on [date].
-  static bool anythingDue(
-    Iterable<ScheduledMedicine> medicines,
-    DateTime date,
-  ) => medicines.any((m) => isDueOn(m, date));
 }

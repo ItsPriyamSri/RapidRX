@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
@@ -15,7 +14,6 @@ import 'core/voice/voice_guide.dart';
 import 'core/widgets/phone_shell.dart';
 import 'features/doses/alarm_launcher.dart';
 import 'features/caregiver/caregiver_home.dart';
-import 'features/health/pmjay_client.dart';
 import 'features/medicines/medicine_store.dart';
 import 'features/sync/sync_queue.dart';
 import 'features/sync/sync_service.dart';
@@ -38,7 +36,6 @@ class RapidRxApp extends StatefulWidget {
     this.stageDelay = const Duration(seconds: 3),
     this.showSplash = true,
     this.voice,
-    this.pmjay,
     this.reminders,
     this.enableSync = true,
   });
@@ -53,9 +50,6 @@ class RapidRxApp extends StatefulWidget {
 
   /// Injected by tests; the app builds its own.
   final VoiceGuide? voice;
-
-  /// Injected by tests; the app uses the demo lookup.
-  final PmjayClient? pmjay;
 
   /// Injected by tests; the app uses the phone's alarm service.
   final DoseReminders? reminders;
@@ -101,9 +95,6 @@ class _RapidRxAppState extends State<RapidRxApp> {
       notices: Notices(),
       strings: AppStrings(_state.language),
       store: store,
-      pmjay: widget.pmjay,
-      onPmjayCard: (card) =>
-          _prefs.setFoundAyushmanCard(jsonEncode(card.toJson())),
     )..start();
     unawaited(_state.sync!.drainNow());
   }

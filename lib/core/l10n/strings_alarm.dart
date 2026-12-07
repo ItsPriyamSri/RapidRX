@@ -5,12 +5,6 @@ import 'app_strings.dart';
 extension AlarmStrings on AppStrings {
   String get alarmTitle => pick('Time for your medicine', 'दवाई का समय');
   String get alarmQuestion => pick('Did you take it?', 'क्या आपने दवाई ले ली?');
-  String get alarmTaken => pick('Yes, taken', 'हाँ, ले ली');
-  String get alarmLater => pick('No / Later', 'नहीं / बाद में');
-  String get alarmLaterNote => pick(
-    'Not saved. The dose is still due.',
-    'सेव नहीं हुआ। दवाई अभी बाकी है।',
-  );
   String get alarmDemoBanner => pick(
     'Demo — nothing on this screen is saved',
     'डेमो — इस स्क्रीन से कुछ सेव नहीं होगा',
@@ -35,7 +29,6 @@ extension AlarmStrings on AppStrings {
   };
 
   // ── Demo tools (DevFlags.demoTools) ────────────────────────────────────
-  String get demoSection => pick('Demo', 'डेमो');
   String get doseDemo => pick('Dose demo', 'दवाई अलार्म डेमो');
   String get doseDemoNow => pick('Show the alarm now', 'अलार्म अभी दिखाएँ');
   String get doseDemoRing => pick('Ring in 15 seconds', '15 सेकंड में बजाएँ');

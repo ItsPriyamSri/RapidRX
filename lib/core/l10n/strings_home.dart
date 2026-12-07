@@ -63,8 +63,6 @@ extension HomeStrings on AppStrings {
   String get schedule => pick('Schedule', 'समय-सारणी');
   String get takenThisWeek => pick('Taken this week', 'इस हफ़्ते ली गईं');
   String get missedThisWeek => pick('Missed this week', 'इस हफ़्ते छूटीं');
-  String get fabAdd => pick('Add', 'जोड़ें');
-  String get fabClose => pick('Close', 'बंद करें');
 
   // ── Settings ───────────────────────────────────────────────────────────
   String get settings => pick('Settings', 'सेटिंग');

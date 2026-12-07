@@ -33,81 +33,27 @@ class AppStrings {
   static const englishOption = 'ENGLISH';
   static const hindiOption = 'हिंदी';
 
-  String get savingPreference =>
-      _t('Saving your preference…', 'आपकी पसंद सेव हो रही है…');
-
   // ── Voice help ──────────────────────────────────────────────────────────
-  String get voiceQuestion =>
-      _t('Do you need voice help?', 'क्या आपको आवाज़ में मदद चाहिए?');
-  String get voiceWhy => _t(
-    'RapidRX will read each screen aloud, and repeat it every little while. '
-        'It works without internet too.',
-    'RapidRX हर स्क्रीन पढ़कर सुनाएगा, और थोड़ी-थोड़ी देर में दोहराएगा। '
-        'यह बिना इंटरनेट के भी काम करता है।',
-  );
   String get yes => _t('Yes', 'हाँ');
   String get no => _t('No', 'नहीं');
 
   // ── Phone and OTP ───────────────────────────────────────────────────────
-  String get phoneTitle => _t('Your mobile number', 'आपका मोबाइल नंबर');
-  String get phoneWhy => _t(
-    'Used to link your family member’s phone later. '
-        'No SMS is sent in this demo.',
-    'बाद में आपके परिवार के सदस्य का फ़ोन जोड़ने के लिए। '
-        'इस डेमो में कोई SMS नहीं भेजा जाता।',
-  );
-  String get phoneHint => _t('Mobile number', 'मोबाइल नंबर');
   String get phoneInvalid =>
       _t('Enter a 10-digit mobile number', '10 अंकों का मोबाइल नंबर लिखें');
 
-  String get otpTitle => _t('Enter the code', 'कोड लिखें');
-  String otpSentTo(String phone) => _t(
-    'We sent a 4-digit code to +91 $phone',
-    'हमने +91 $phone पर 4 अंकों का कोड भेजा है',
-  );
-  String get otpHint => _t('4-digit code', '4 अंकों का कोड');
-  String get otpWrong => _t(
-    'That code is not right. Try again.',
-    'यह कोड सही नहीं है। फिर से लिखें।',
-  );
-  String get otpDemoHint =>
-      _t('Demo build: the code is 1234', 'डेमो: कोड 1234 है');
   String get verify => _t('Verify', 'जाँचें');
 
   // ── Profile ─────────────────────────────────────────────────────────────
-  String get profileTitle => _t('About you', 'आपके बारे में');
-  String get nameHint => _t('Your name', 'आपका नाम');
   String get nameMissing =>
       _t('Please write your name', 'कृपया अपना नाम लिखें');
   String get optional => _t('Optional', 'ज़रूरी नहीं');
 
   // ── PIN ─────────────────────────────────────────────────────────────────
   String get pinTitle => _t('Set a 4-digit PIN', '4 अंकों का PIN बनाएँ');
-  String get pinWhy => _t(
-    'You will use it to open RapidRX. Choose something you will remember.',
-    'इससे आप RapidRX खोलेंगे। ऐसा चुनें जो आपको याद रहे।',
-  );
-  String get pinConfirmTitle => _t('Enter the PIN again', 'PIN फिर से लिखें');
-  String get pinConfirmWhy =>
-      _t('To make sure it is right.', 'ताकि पक्का हो जाए कि यह सही है।');
-  String get pinInvalid =>
-      _t('The PIN must be 4 digits', 'PIN 4 अंकों का होना चाहिए');
-  String get pinMismatch => _t(
-    'The two PINs are different. Set it again.',
-    'दोनों PIN अलग हैं। फिर से बनाएँ।',
-  );
 
   // ── Role ────────────────────────────────────────────────────────────────
-  String get roleQuestion =>
-      _t('Who is using this app?', 'यह ऐप कौन चला रहा है?');
   String get patient => _t('PATIENT', 'मरीज़');
-  String get patientWhy =>
-      _t('I want to track my prescription', 'मुझे अपनी दवाई पर नज़र रखनी है');
   String get caregiver => _t('CAREGIVER', 'देखभाल करने वाला');
-  String get caregiverWhy => _t(
-    'I want to help a patient track their prescription',
-    'मुझे किसी की दवाई का ध्यान रखना है',
-  );
 
   // ── Patient menu ────────────────────────────────────────────────────────
   /// The patient's greeting at the top of the menu.
@@ -116,19 +62,8 @@ class AppStrings {
     return n.isEmpty ? _t('Hello', 'नमस्ते') : _t('Hello $n', 'नमस्ते $n');
   }
 
-  String get menuQuestion =>
-      _t('What would you like to do?', 'आप क्या करना चाहते हैं?');
-  String get newPrescription => _t('New prescription', 'नई पर्ची');
-  String get newPrescriptionWhy => _t(
-    'Prescription, bill or what the doctor said',
-    'पर्चा, बिल या डॉक्टर ने क्या कहा',
-  );
   String get myPrescriptions => _t('My prescriptions', 'मेरी पर्चियाँ');
-  String get myPrescriptionsWhy =>
-      _t('Everything added so far', 'अब तक जोड़ी गई सब पर्चियाँ');
   String get medicineSchedule => _t('Medicine schedule', 'दवाई का समय');
-  String get medicineScheduleWhy =>
-      _t('What to take today, and when', 'आज क्या और कब लेना है');
   String get noPrescriptionsYet => _t(
     'No prescriptions yet. Add one to build your daily plan.',
     'अभी कोई पर्ची नहीं है। एक जोड़िए, फिर रोज़ का प्लान बनेगा।',
@@ -182,7 +117,6 @@ class AppStrings {
   );
   String get takePhoto => _t('Take a photo', 'फ़ोटो खींचें');
   String get chooseFromGallery => _t('Choose from gallery', 'गैलरी से चुनें');
-  String get startRecording => _t('Start recording', 'रिकॉर्डिंग शुरू करें');
   String get stopRecording => _t('Stop and save', 'रोकें और सेव करें');
   String get recording => _t('Recording…', 'रिकॉर्ड हो रहा है…');
   String get micUnavailable => _t(
@@ -231,13 +165,10 @@ class AppStrings {
   String get approve => _t('Approve and add', 'मंज़ूर करें और जोड़ें');
 
   // ── Step 1 and 4: words ─────────────────────────────────────────────────
-  String get doctorWordsTitle =>
-      _t('What did the doctor say?', 'डॉक्टर ने क्या कहा?');
   String get doctorWordsWhy => _t(
     'Record it, or type it. You can skip this and use the photo instead.',
     'बोलकर बताएँ या लिखें। चाहें तो इसे छोड़कर सिर्फ़ फ़ोटो से भी काम चलेगा।',
   );
-  String get pharmacyTitle => _t('Pharmacy page', 'दवाई की दुकान');
   String get pharmacyWhy => _t(
     'What did the chemist say? Speak it or write it. The bill photo was '
         'added in the photo step.',
@@ -296,78 +227,13 @@ class AppStrings {
   String get addRow => _t('Add a medicine', 'दवाई जोड़ें');
 
   // ── Step 3: photos ──────────────────────────────────────────────────────
-  String get photosTitle => _t('Photos', 'फ़ोटो');
-  String get photosWhy => _t(
-    'The prescription, the bill, and the strips. RapidRX reads each one on '
-        'this phone and labels it - check the labels before continuing.',
-    'पर्ची, बिल और दवाई के पत्ते। RapidRX हर फ़ोटो को इसी फ़ोन पर पढ़कर '
-        'पहचानता है - आगे बढ़ने से पहले पहचान जाँच लें।',
-  );
-  String get findRecent => _t('Find recent photos', 'हाल की फ़ोटो ढूँढें');
   String get camera => _t('Camera', 'कैमरा');
   String get gallery => _t('Gallery', 'गैलरी');
-  String get areTheseRight => _t('Are these right?', 'क्या ये सही हैं?');
-  String nSelected(int n) => _t('$n selected', '$n चुनी गईं');
-  String get labelPrescription => _t('Prescription', 'पर्ची');
-  String get labelBill => _t('Bill', 'बिल');
-  String get labelStrip => _t('Strip', 'पत्ता');
-  String get notMedicalReason => _t(
-    'This does not look like a prescription, bill or strip.',
-    'यह पर्ची, बिल या दवाई का पत्ता नहीं लगता।',
-  );
-  String get useAnyway => _t('Use it anyway', 'फिर भी इस्तेमाल करें');
   String get reading => _t('Reading…', 'पढ़ रहे हैं…');
-  String get couldNotRead => _t(
-    'This build cannot read photos. They are kept with the visit.',
-    'यह ऐप फ़ोटो नहीं पढ़ सकता। फ़ोटो विज़िट के साथ रखी गई हैं।',
-  );
-  String get needPrescription => _t(
-    'Tick at least one prescription photo to continue.',
-    'आगे बढ़ने के लिए कम से कम एक पर्ची की फ़ोटो चुनें।',
-  );
-  String get scanUnsupported => _t(
-    'Finding recent photos only works in the Android app. Use Camera or '
-        'Gallery.',
-    'हाल की फ़ोटो ढूँढना सिर्फ़ Android ऐप में होता है। कैमरा या गैलरी '
-        'इस्तेमाल करें।',
-  );
-  String get scanDenied => _t(
-    'RapidRX was not allowed to look at your photos. Use Camera or Gallery.',
-    'RapidRX को फ़ोटो देखने की अनुमति नहीं मिली। कैमरा या गैलरी इस्तेमाल करें।',
-  );
-  String get scanNothing => _t(
-    'No recent photos looked like a prescription or bill.',
-    'हाल की कोई फ़ोटो पर्ची या बिल जैसी नहीं लगी।',
-  );
 
   // ── Step 6: processing ──────────────────────────────────────────────────
-  String get processingTitle => _t('Reading everything', 'सब कुछ पढ़ रहे हैं');
-  String get stageJudge => _t(
-    'Judge - what do we have, and how clear is it',
-    'जाँच - हमारे पास क्या है, और कितना साफ़ है',
-  );
-  String get stageExtract =>
-      _t('Extract - medicines, doses, timings', 'निकालना - दवाई, खुराक, समय');
-  String get stageVerify =>
-      _t('Verify - cross-check every source', 'मिलान - हर स्रोत से मिलाना');
-  String get onDeviceOnly => _t(
-    'Done on this phone. Online reading of handwriting is not set up yet, '
-        'so photos are kept with the visit for now.',
-    'यह सब इसी फ़ोन पर हुआ। हाथ की लिखावट ऑनलाइन पढ़ना अभी चालू नहीं है, '
-        'इसलिए फ़ोटो अभी विज़िट के साथ रखी गई हैं।',
-  );
-  String get onDeviceBadge => _t('On this phone only', 'सिर्फ़ इसी फ़ोन पर');
-  String foundMedicines(int n) =>
-      _t(n == 1 ? 'Found 1 medicine' : 'Found $n medicines', '$n दवाई मिलीं');
-  String get foundNothing => _t(
-    'No medicine could be read. Go back and add a clearer photo, or write '
-        'what the doctor said.',
-    'कोई दवाई पढ़ी नहीं जा सकी। पीछे जाकर साफ़ फ़ोटो जोड़ें, या डॉक्टर की '
-        'बात लिखें।',
-  );
 
   // ── Step 7: medicines ───────────────────────────────────────────────────
-  String get medicinesTitle => _t('Your medicines', 'आपकी दवाइयाँ');
   String get medicinesWhy => _t(
     'Each card shows what every source said. Confirm the ones that are '
         'right, fix the ones that are not.',
@@ -490,34 +356,8 @@ class AppStrings {
   String get evidencePrescription => _t('prescription', 'पर्ची');
   String get evidenceBill => _t('bill', 'बिल');
   String get evidenceChemist => _t('chemist', 'केमिस्ट');
-  String get halfDot => _t('half', 'आधी');
 
   // ── Online handwriting (consent-gated) ──────────────────────────────────
-  String get readOnlineTitle =>
-      _t('Read the handwriting online', 'लिखावट ऑनलाइन पढ़ें');
-  String get readOnlineBody => _t(
-    'The prescription photo will be sent to Google to read the handwriting. '
-        'Nothing else leaves the phone.',
-    'लिखावट पढ़ने के लिए पर्ची की फ़ोटो Google को भेजी जाएगी। इसके अलावा '
-        'कुछ भी फ़ोन से बाहर नहीं जाता।',
-  );
-  String get readButton => _t('Read', 'पढ़ें');
-  String get readingOnline =>
-      _t('Reading the handwriting…', 'लिखावट पढ़ रहे हैं…');
-  String readOnlineDone(int n) => _t(
-    'Read online. $n added to the cross-check — each one is still checked '
-        'against the bill.',
-    'ऑनलाइन पढ़ लिया। $n दवाई मिलान में जोड़ी गईं — हर एक अब भी बिल से '
-        'मिलाई जाएगी।',
-  );
-  String get readOnlineFailed => _t(
-    'Could not read it online. Everything done on this phone still stands.',
-    'ऑनलाइन नहीं पढ़ा जा सका। इस फ़ोन पर जो हुआ, वो सब वैसा ही है।',
-  );
-  String get onDeviceDone => _t(
-    'Done on this phone. Nothing has left it.',
-    'यह सब इसी फ़ोन पर हुआ। कुछ भी बाहर नहीं गया।',
-  );
 
   // ── Caregiver home ──────────────────────────────────────────────────────
   String get todaysDoses => _t('Today\'s doses', 'आज की खुराक');
@@ -615,21 +455,7 @@ class AppStrings {
     'Weight must be between 10 and 300 kg',
     'वज़न 10 से 300 किलो के बीच होना चाहिए',
   );
-  String get ayushmanLabel =>
-      _t('Ayushman Bharat (PM-JAY) card', 'आयुष्मान भारत (PM-JAY) कार्ड');
-  String get ayushmanHint => _t('PM-JAY ID', 'PM-JAY आईडी');
-  String get fetchPmjay => _t('Fetch from PM-JAY', 'PM-JAY से लाएँ');
-  String get fetchingPmjay => _t('Looking it up…', 'ढूँढ रहे हैं…');
-  String get pmjayBadFormat => _t(
-    'That does not look like a PM-JAY ID. It has 9 letters and numbers.',
-    'यह PM-JAY आईडी नहीं लगती। इसमें 9 अक्षर और अंक होते हैं।',
-  );
-  String get pmjayNotFound => _t(
-    'No card was found for this ID. Check the number on your card.',
-    'इस आईडी से कोई कार्ड नहीं मिला। कार्ड पर लिखा नंबर जाँच लें।',
-  );
   String get demoData => _t('Demo data', 'डेमो डेटा');
-  String get pmjayIdLabel => _t('PM-JAY ID', 'PM-JAY आईडी');
   String get familyIdLabel => _t('Family ID', 'परिवार आईडी');
   String get stateLabel => _t('State', 'राज्य');
   String eligibleCover(String cover) =>
@@ -642,8 +468,6 @@ class AppStrings {
   // ── Doctor verification ─────────────────────────────────────────────────
   String get whoVerifies => _t('Who is verifying?', 'कौन जाँच रहा है?');
   String get verifierDoctor => _t('Doctor', 'डॉक्टर');
-  String get doctorCheckTitle =>
-      _t('Doctor, is this what you said?', 'डॉक्टर साहब, क्या आपने यही कहा?');
   String get doctorCheckWhy => _t(
     'Tick each point that is right. Mark "Not provided" for anything you '
         'did not say. Unticked points stay flagged.',
@@ -662,7 +486,6 @@ class AppStrings {
   String get verified => _t('Verified', 'जाँच हो गई');
   String pointsLeft(int n) =>
       _t(n == 1 ? '1 point left' : '$n points left', '$n बिंदु बाकी');
-  String get adviceCheck => _t('Advice', 'सलाह');
 
   // ── Note for the caretaker ──────────────────────────────────────────────
   String get caretakerNoteTitle =>
@@ -688,8 +511,6 @@ class AppStrings {
     'Everything saved offline has been sent.',
     'ऑफ़लाइन सेव हुआ सब कुछ भेज दिया गया।',
   );
-  String get newReadingTitle =>
-      _t('New reading to review', 'नई पढ़ाई जाँचनी है');
   String get newReading => _t(
     'The handwriting was read online. Open My prescriptions to check it — '
         'nothing on your schedule changed.',
@@ -699,14 +520,6 @@ class AppStrings {
   String get waitingToSync => _t('Waiting to sync', 'सिंक होना बाकी');
   String get syncedLabel => _t('Synced', 'सिंक हो गया');
   String get reviewReading => _t('New reading to review', 'नई पढ़ाई जाँचें');
-  String get pmjayQueued => _t(
-    'No internet. We will look this up as soon as you are online.',
-    'इंटरनेट नहीं है। इंटरनेट आते ही हम इसे ढूँढ लेंगे।',
-  );
-  String get pmjayFoundLater => _t(
-    'Your Ayushman card was found. Is this you?',
-    'आपका आयुष्मान कार्ड मिल गया। क्या यह आप हैं?',
-  );
 
   // ── Shared ──────────────────────────────────────────────────────────────
   String get continueLabel => _t('Continue', 'आगे बढ़ें');
